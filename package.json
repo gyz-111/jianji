@@ -1,0 +1,14 @@
+{
+  "name": "ygcut",
+  "productName": "YGCut",
+  "version": "1.0.0",
+  "description": "YGCut — AI-controllable video editor (DeepSeek harness RPC) with a full timeline editor",
+  "author": "YG",
+  "license": "MIT",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "stdio": "electron . --stdio",
+    "build": "node scripts/build.js"
+  }
+}

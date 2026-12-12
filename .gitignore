@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+
+# local artifacts
+.cache/
+.npm-cache/
+.screenshots/
+.trae-html-share-packages/
+debug.log
+*.log
+*.tmp
+
+# build output / bundled runtimes
+dist/
+vendor/
+# large binaries / archives
+*.exe
+*.7z
+*.zip
+*.dmg
+*.iso
+
+# local sample & ai scratch data
+samples/
+ai/
+
+# secrets
+.env
+.env.*
+
+# editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

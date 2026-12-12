@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YGCut — 把一句话，剪成一部片</title>
+<meta name="description" content="YGCut 是一台 AI 可控的桌面剪辑工作站。79 个原子化剪辑工具，让 DeepSeek 或任何模型通过 TCP / HTTP / stdio 直接接管时间线。" />
+<meta name="theme-color" content="#05060b" />
+<meta property="og:title" content="YGCut — 把一句话，剪成一部片" />
+<meta property="og:description" content="AI 原生桌面剪辑工作站。79 个工具，三种接入方式，全程本地处理。" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237c6cff'/%3E%3Cstop offset='1' stop-color='%23f72585'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M26 19v26l20-13z' fill='white'/%3E%3C/svg%3E" />
+<style>
+/* ============================================================
+   YGCut landing page
+   ============================================================ */
+:root{
+  --bg:#05060b;
+  --bg-2:#080a12;
+  --panel:rgba(14,17,28,.78);
+  --line:rgba(255,255,255,.075);
+  --line-2:rgba(255,255,255,.13);
+  --text:#eef1fa;
+  --muted:#9aa3ba;
+  --dim:#6c7590;
+  --violet:#7c6cff;
+  --violet-2:#a78bfa;
+  --cyan:#4cc9f0;
+  --pink:#f72585;
+  --green:#2dd4a7;
+  --amber:#ffd166;
+  --mono:"Cascadia Code","JetBrains Mono","SFMono-Regular",Consolas,"Sarasa Mono SC",monospace;
+  --sans:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --r:20px;
+  --max:1240px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:96px}
+body{
+  background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.65;
+  overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+::selection{background:rgba(124,108,255,.42);color:#fff}
+::-webkit-scrollbar{width:11px}
+::-webkit-scrollbar-track{background:#070810}
+::-webkit-scrollbar-thumb{background:linear-gradient(#2b3150,#1a1e30);border-radius:8px;border:2px solid #070810}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(#3c446b,#232842);border-radius:8px;border:2px solid #070810}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;color:inherit}
+img,svg{display:block}
+code,pre,kbd{font-family:var(--mono)}
+
+/* ---------- fixed atmosphere ---------- */
+.aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(110px);opacity:.5;mix-blend-mode:screen}
+.blob.b1{width:56vw;height:56vw;left:-16vw;top:-20vw;background:radial-gradient(circle,rgba(124,108,255,.5),transparent 66%);animation:drift1 28s ease-in-out infinite alternate}
+.blob.b2{width:44vw;height:44vw;right:-12vw;top:-8vw;background:radial-gradient(circle,rgba(76,201,240,.34),transparent 66%);animation:drift2 22s ease-in-out infinite alternate}
+.blob.b3{width:52vw;height:52vw;left:26vw;top:42vh;background:radial-gradient(circle,rgba(247,37,133,.22),transparent 68%);animation:drift3 34s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate3d(8vw,7vh,0) scale(1.12)}}
+@keyframes drift2{to{transform:translate3d(-6vw,10vh,0) scale(.92)}}
+@keyframes drift3{to{transform:translate3d(5vw,-8vh,0) scale(1.08)}}
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.noise{
+  position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+}
+.cursor-glow{
+  position:fixed;left:0;top:0;z-index:1;width:460px;height:460px;margin:-230px 0 0 -230px;border-radius:50%;
+  background:radial-gradient(circle,rgba(124,108,255,.11),rgba(76,201,240,.045) 38%,transparent 66%);
+  pointer-events:none;will-change:transform;opacity:0;transition:opacity .4s;
+}
+body.has-pointer .cursor-glow{opacity:1}
+.site{position:relative;z-index:3}
+
+/* ---------- scroll progress ---------- */
+.progress{position:fixed;left:0;top:0;right:0;height:2px;z-index:80;background:transparent}
+.progress i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:0 50%;background:linear-gradient(90deg,var(--violet),var(--cyan) 55%,var(--pink));box-shadow:0 0 14px rgba(124,108,255,.8)}
+
+/* ---------- shared ---------- */
+.wrap{width:min(var(--max),100% - 48px);margin-inline:auto}
+.section{position:relative;padding:120px 0}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:20px;
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:linear-gradient(90deg,var(--cyan),transparent)}
+.eyebrow .sq{width:5px;height:5px;background:var(--cyan);box-shadow:0 0 10px var(--cyan);transform:rotate(45deg)}
+h2.title{font-size:clamp(34px,4.7vw,60px);line-height:1.08;letter-spacing:-.025em;font-weight:800;max-width:920px}
+h2.title em{font-style:normal;background:linear-gradient(100deg,var(--violet-2),var(--cyan) 48%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--muted);font-size:clamp(14px,1.35vw,16.5px);max-width:700px;margin-top:20px}
+.center{text-align:center}
+.center h2.title{width:fit-content;max-width:100%;margin-inline:auto;text-align:center}
+.center .eyebrow{justify-content:center}
+.center .lede{margin-inline:auto}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .8s cubic-bezier(.2,.65,.3,1),transform .8s cubic-bezier(.2,.65,.3,1);transition-delay:var(--d,0s)}
+.reveal.in{opacity:1;transform:none}
+.nb{white-space:nowrap}
+.spot{position:relative;isolation:isolate}
+.spot::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),rgba(124,108,255,.15),transparent 70%);
+}
+.spot:hover::before{opacity:1}
+
+/* buttons */
+.btn{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  height:52px;padding:0 26px;border-radius:14px;border:1px solid transparent;cursor:pointer;
+  font-size:14.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;
+  transition:transform .25s,box-shadow .25s,background .25s,border-color .25s;
+}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{
+  background:linear-gradient(120deg,#7c6cff,#5b8dff 48%,#4cc9f0);color:#fff;
+  box-shadow:0 10px 34px -8px rgba(124,108,255,.7),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.btn-primary::after{
+  content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.38) 48%,transparent 62%);
+  transform:translateX(-130%);transition:transform .7s;
+}
+.btn-primary:hover::after{transform:translateX(130%)}
+.btn-primary:hover{box-shadow:0 16px 44px -8px rgba(124,108,255,.85),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-ghost{background:rgba(255,255,255,.04);border-color:var(--line-2);color:var(--text);backdrop-filter:blur(10px)}
+.btn-ghost:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.24)}
+.btn small{font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.62);font-weight:500}
+
+/* ---------- nav ---------- */
+.nav{position:fixed;left:0;right:0;top:0;z-index:70;transition:background .35s,border-color .35s,backdrop-filter .35s;border-bottom:1px solid transparent}
+.nav.scrolled{background:rgba(5,6,11,.72);backdrop-filter:blur(20px) saturate(140%);border-bottom-color:var(--line)}
+.nav-inner{width:min(var(--max),100% - 40px);height:74px;margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:18px;letter-spacing:-.02em;flex:none}
+.logo-mark{
+  width:31px;height:31px;border-radius:9px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(140deg,#7c6cff,#f72585);box-shadow:0 4px 18px rgba(124,108,255,.55),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.logo-mark svg{width:14px;height:14px}
+.brand span small{font-family:var(--mono);font-size:9px;color:var(--dim);display:block;line-height:1;letter-spacing:.18em;font-weight:500}
+.nav-links{display:flex;align-items:center;gap:4px}
+.nav-links a{position:relative;padding:9px 14px;border-radius:9px;font-size:13.5px;color:var(--muted);transition:color .2s,background .2s}
+.nav-links a:hover{color:var(--text);background:rgba(255,255,255,.045)}
+.nav-right{display:flex;align-items:center;gap:10px;flex:none}
+.nav-gh{
+  display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:10px;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.04);font-size:12.5px;font-weight:600;transition:.22s;
+}
+.nav-gh svg{width:16px;height:16px}
+.nav-gh:hover{background:rgba(124,108,255,.16);border-color:rgba(124,108,255,.5);transform:translateY(-1px)}
+.nav-gh b{font-family:var(--mono);font-size:10px;color:var(--amber);font-weight:600}
+.lang-switch{display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.lang-btn{border:0;background:transparent;border-radius:6px;padding:5px 9px;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:var(--dim);cursor:pointer;transition:.22s;line-height:1}
+.lang-btn:hover{color:#fff;background:rgba(255,255,255,.05)}
+.lang-btn.active{color:#fff;background:linear-gradient(140deg,rgba(124,108,255,.45),rgba(76,201,240,.22));box-shadow:0 0 16px -3px rgba(124,108,255,.7)}
+.menu-btn{display:none;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:pointer;align-items:center;justify-content:center}
+.menu-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:158px 0 40px;overflow:hidden}
+.hero-head{text-align:center;position:relative;z-index:2}
+.hero-pill{
+  display:inline-flex;align-items:center;gap:10px;padding:7px 15px;border-radius:999px;
+  border:1px solid rgba(124,108,255,.34);background:linear-gradient(120deg,rgba(124,108,255,.14),rgba(76,201,240,.07));
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:#c8c4ff;text-transform:uppercase;
+  box-shadow:0 0 28px -8px rgba(124,108,255,.5);
+}
+.hero-pill .pulse{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);position:relative}
+.hero-pill .pulse::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--green);animation:ping 2.2s ease-out infinite}
+.hero-pill b{color:var(--text);font-weight:600;letter-spacing:.05em}
+h1.hero-title{
+  margin:30px auto 0;max-width:1120px;
+  font-size:clamp(50px,8.5vw,112px);line-height:1.2;letter-spacing:-.015em;font-weight:850;
+}
+html[lang="en"] h1.hero-title{font-size:clamp(42px,7.2vw,92px);line-height:1.14;letter-spacing:-.035em}
+html[lang="en"] h2.title{font-size:clamp(32px,3.9vw,52px)}
+h1.hero-title .line{display:block}
+h1.hero-title .grad{
+  background:linear-gradient(105deg,#b7a6ff 0%,#7c6cff 20%,#4cc9f0 52%,#f72585 88%);
+  background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:shimmer 9s linear infinite;filter:drop-shadow(0 0 34px rgba(124,108,255,.28));
+}
+h1.hero-title .thin{font-weight:350;color:#b7bed2}
+@keyframes shimmer{to{background-position:220% center}}
+.hero-sub{max-width:740px;margin:28px auto 0;color:var(--muted);font-size:clamp(14.5px,1.55vw,18px);line-height:1.85}
+.hero-sub b{color:#dfe4f3;font-weight:600}
+.hero-sub code{font-size:.9em;color:var(--cyan);background:rgba(76,201,240,.08);border:1px solid rgba(76,201,240,.16);padding:1px 6px;border-radius:5px}
+.hero-cta{display:flex;justify-content:center;gap:13px;flex-wrap:wrap;margin-top:36px}
+.hero-meta{display:flex;justify-content:center;align-items:center;gap:22px;flex-wrap:wrap;margin-top:30px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.hero-meta span{display:inline-flex;align-items:center;gap:7px}
+.hero-meta i{width:4px;height:4px;border-radius:50%;background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.scroll-hint{display:flex;justify-content:center;margin:58px 0 30px;color:var(--dim);font-family:var(--mono);font-size:9.5px;letter-spacing:.24em;text-transform:uppercase}
+.scroll-hint span{position:relative;padding-bottom:34px}
+.scroll-hint span::after{content:"";position:absolute;left:50%;bottom:0;width:1px;height:26px;background:linear-gradient(var(--dim),transparent);animation:drop 2s ease-in-out infinite}
+@keyframes drop{0%,100%{transform:translateY(-4px);opacity:.3}50%{transform:translateY(4px);opacity:1}}
+
+/* ---------- hero editor mock ---------- */
+.hero-stage{position:relative;margin-top:26px;perspective:1600px;z-index:2}
+.hero-stage::before{
+  content:"";position:absolute;left:50%;top:8%;width:76%;height:76%;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(124,108,255,.34),rgba(76,201,240,.1) 42%,transparent 68%);
+  filter:blur(70px);z-index:-1;pointer-events:none;
+}
+.editor{
+  position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.13);
+  background:linear-gradient(180deg,#0e111d 0%,#070910 100%);
+  box-shadow:0 50px 120px -30px rgba(0,0,0,.95),0 0 0 1px rgba(124,108,255,.08),0 0 90px -24px rgba(124,108,255,.45);
+  transform:rotateX(5deg);transform-origin:top center;transition:transform .7s cubic-bezier(.2,.7,.3,1);
+}
+.hero-stage:hover .editor{transform:rotateX(0deg)}
+.editor::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.ed-top{height:38px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.06);background:linear-gradient(180deg,rgba(28,33,52,.72),rgba(13,16,26,.5))}
+.ed-dots{display:flex;gap:6px;flex:none}
+.ed-dots i{width:8px;height:8px;border-radius:50%;background:#ff5f57;opacity:.85}
+.ed-dots i:nth-child(2){background:#febc2e}.ed-dots i:nth-child(3){background:#28c840}
+.ed-file{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:10.5px;color:#b6bdd2;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-badge{font-size:8px;letter-spacing:.14em;padding:2px 5px;border-radius:4px;background:rgba(124,108,255,.18);border:1px solid rgba(124,108,255,.3);color:#b9b0ff}
+.ed-status{margin-left:auto;display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9.5px;color:var(--green);padding:3px 9px;border-radius:999px;background:rgba(45,212,167,.08);border:1px solid rgba(45,212,167,.25);flex:none}
+.ed-status .pulse{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.ed-body{display:grid;grid-template-columns:158px minmax(0,1fr) 240px;height:352px;border-bottom:1px solid rgba(255,255,255,.06)}
+.ed-left{border-right:1px solid rgba(255,255,255,.06);padding:10px;display:flex;flex-direction:column;gap:10px;background:rgba(7,9,16,.4)}
+.ed-tabs{display:flex;gap:2px;font-size:9.5px;color:var(--dim)}
+.ed-tabs span{padding:4px 7px;border-radius:5px}
+.ed-tabs .on{background:rgba(255,255,255,.07);color:var(--text)}
+.ed-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.thumb{position:relative;aspect-ratio:1.35;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.1);display:flex;align-items:flex-end;padding:4px}
+.thumb span{position:relative;z-index:2;font-family:var(--mono);font-size:7px;color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+.thumb i{position:absolute;right:3px;top:3px;z-index:2;font-style:normal;font-family:var(--mono);font-size:6px;color:#fff;background:rgba(0,0,0,.45);padding:1px 3px;border-radius:3px}
+.thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(0,0,0,.62))}
+.th1{background:linear-gradient(150deg,#2a6f8f,#e1a15d 70%,#5b2b3f)}
+.th2{background:linear-gradient(150deg,#1e2c5a,#4c4a8f 48%,#b06a8f)}
+.th3{background:linear-gradient(150deg,#3d2337,#8f3f5f 55%,#e0a06b)}
+.th4{background:linear-gradient(150deg,#11363a,#1f6e6b 55%,#6bc2a5)}
+.ed-import{margin-top:auto;height:26px;border-radius:6px;border:1px dashed rgba(255,255,255,.16);display:grid;place-items:center;font-size:9px;color:var(--dim)}
+.ed-center{padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0;background:radial-gradient(ellipse at 50% 20%,rgba(124,108,255,.07),transparent 60%)}
+.ed-preview{
+  position:relative;flex:1;border-radius:9px;overflow:hidden;border:1px solid rgba(255,255,255,.12);
+  background:
+    radial-gradient(80% 55% at 50% 92%,rgba(46,18,60,.85),transparent 70%),
+    linear-gradient(180deg,#171a3e 0%,#39275f 30%,#8c3f79 58%,#e07a7a 78%,#ffc178 100%);
+  box-shadow:inset 0 0 60px rgba(0,0,0,.35);
+}
+.ed-preview::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,rgba(255,240,210,.16),transparent 55%);mix-blend-mode:screen}
+.sun{position:absolute;left:50%;top:44%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle,#fff4d6 0%,#ffcf87 38%,rgba(255,150,120,.35) 62%,transparent 70%);box-shadow:0 0 60px 20px rgba(255,190,130,.45);animation:sunPulse 7s ease-in-out infinite}
+@keyframes sunPulse{50%{transform:scale(1.08);opacity:.9}}
+.mountains{position:absolute;left:-5%;right:-5%;bottom:0;height:42%;background:#1a1026;clip-path:polygon(0 100%,0 62%,12% 48%,24% 66%,36% 38%,50% 58%,62% 30%,76% 56%,88% 40%,100% 58%,100% 100%)}
+.mountains.m1{opacity:.55;height:50%;filter:blur(1px)}
+.mountains.m2{height:34%;background:#0d0816;clip-path:polygon(0 100%,0 70%,15% 54%,30% 72%,44% 44%,58% 64%,72% 36%,86% 60%,100% 46%,100% 100%)}
+.preview-text{position:absolute;left:18px;top:16px;z-index:2;font-size:17px;font-weight:800;letter-spacing:.16em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.4);line-height:1.1}
+.preview-text span{display:block;font-family:var(--mono);font-size:7.5px;font-weight:400;letter-spacing:.38em;color:rgba(255,255,255,.72);margin-top:4px}
+.preview-tag{position:absolute;right:10px;top:10px;z-index:2;font-family:var(--mono);font-size:7px;color:rgba(255,255,255,.72);background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);padding:2px 6px;border-radius:999px;backdrop-filter:blur(4px)}
+.play{position:absolute;left:50%;top:50%;z-index:3;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,10,20,.42);backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;transition:.25s}
+.play:hover{transform:scale(1.08);background:rgba(124,108,255,.55)}
+.play svg{width:18px;height:18px;fill:#fff;margin-left:3px}
+.ed-transport{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:9px;color:#cfd5e6;padding:0 4px}
+.ed-transport .dim{color:var(--dim)}
+.ed-transport .tp{margin-left:auto;display:flex;gap:5px;align-items:center}
+.ed-transport .tp i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);position:relative}
+.ed-transport .tp i:nth-child(2){background:rgba(124,108,255,.55);border-color:rgba(124,108,255,.8);box-shadow:0 0 12px rgba(124,108,255,.5)}
+.ed-transport .tp i:nth-child(2)::after{content:"";position:absolute;left:6px;top:4px;border-left:4px solid #fff;border-top:3px solid transparent;border-bottom:3px solid transparent}
+.ed-right{border-left:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;padding:11px;gap:8px;background:rgba(8,10,18,.55)}
+.ed-ai-head{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--green);font-family:var(--mono)}
+.ed-ai-head .pulse{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 2s infinite}
+.ed-ai-head b{margin-left:auto;color:var(--dim);font-weight:400;font-size:8px}
+@keyframes blink{50%{opacity:.35}}
+.ed-chat{display:flex;flex-direction:column;gap:6px;font-size:9px;line-height:1.5}
+.bubble{padding:6px 8px;border-radius:8px;max-width:95%;border:1px solid transparent}
+.bubble.sys{color:var(--dim);background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
+.bubble.me{align-self:flex-end;background:rgba(124,108,255,.18);border-color:rgba(124,108,255,.3);color:#dcd8ff}
+.bubble.ai{background:rgba(45,212,167,.07);border-color:rgba(45,212,167,.18);color:#a7f0d9}
+.bubble.ai code{font-size:8px;color:var(--cyan);background:rgba(76,201,240,.1);padding:0 3px;border-radius:3px}
+.ed-input{margin-top:auto;min-height:44px;border:1px solid rgba(124,108,255,.35);border-radius:8px;padding:7px 8px;background:rgba(5,7,13,.7);font-size:9px;color:#c9cfe2;display:flex;align-items:flex-start;box-shadow:0 0 0 3px rgba(124,108,255,.07)}
+.caret{display:inline-block;width:1px;height:12px;background:var(--cyan);margin-left:2px;vertical-align:-2px;animation:caret .9s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.ed-quick{display:flex;gap:4px;flex-wrap:wrap}
+.ed-quick span{font-size:7.5px;color:var(--dim);border:1px solid rgba(255,255,255,.09);padding:2px 5px;border-radius:4px}
+.ed-timeline{position:relative;background:rgba(6,8,14,.7)}
+.ed-tl-top{display:flex;align-items:center;gap:12px;height:30px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.05);font-size:8px;color:var(--dim);font-family:var(--mono)}
+.ed-tl-top .pillx{border:1px solid rgba(255,255,255,.1);padding:2px 6px;border-radius:4px}
+.ed-tl-top .tl-stats{margin-left:auto;letter-spacing:.02em}
+.ed-tl-body{display:grid;grid-template-columns:44px 1fr;height:132px}
+.ed-tl-heads{display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,.05);padding-top:22px}
+.ed-tl-heads span{height:34px;display:grid;place-items:center;font-family:var(--mono);font-size:7.5px;color:var(--dim);border-bottom:1px solid rgba(255,255,255,.035)}
+.ed-tl-lanes{position:relative;padding:22px 12px 0;display:flex;flex-direction:column;gap:6px}
+.ed-tl-lanes::before{content:"";position:absolute;left:12px;right:12px;top:22px;height:30px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,transparent 1px 62px);pointer-events:none}
+.lane{position:relative;height:28px;border-radius:4px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.035);display:flex;gap:3px;padding:2px}
+.lane .clip{height:100%;border-radius:3px;font-family:var(--mono);font-size:6.5px;color:rgba(255,255,255,.9);display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden;border:1px solid rgba(255,255,255,.14);position:relative}
+.lane .clip::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 50%)}
+.c-v1{background:linear-gradient(90deg,#5b4fd6,#7c6cff)}
+.c-v2{background:linear-gradient(90deg,#287f9e,#4cc9f0)}
+.c-v3{background:linear-gradient(90deg,#b02a68,#f72585)}
+.c-a1{background:linear-gradient(90deg,#137a65,#2dd4a7)}
+.lane.wave .clip{background:linear-gradient(90deg,rgba(45,212,167,.55),rgba(45,212,167,.25));border-color:rgba(45,212,167,.35)}
+.lane.wave .clip::before{content:"";position:absolute;inset:3px 4px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.7) 0 1px,transparent 1px 3px);clip-path:polygon(0 45%,5% 20%,9% 70%,14% 35%,18% 80%,23% 15%,28% 60%,33% 30%,38% 75%,43% 25%,48% 55%,53% 18%,58% 70%,63% 38%,68% 82%,73% 22%,78% 58%,83% 30%,88% 72%,93% 26%,100% 50%,100% 100%,0 100%);opacity:.65}
+.playhead{position:absolute;top:16px;bottom:8px;left:6%;width:1.5px;background:linear-gradient(var(--pink),rgba(247,37,133,.15));box-shadow:0 0 10px rgba(247,37,133,.85);animation:sweep 17s cubic-bezier(.45,.05,.55,.95) infinite alternate;z-index:3}
+.playhead::before{content:"";position:absolute;left:-4px;top:0;width:9px;height:9px;border-radius:2px;background:var(--pink);box-shadow:0 0 12px var(--pink)}
+@keyframes sweep{0%{left:6%}100%{left:91%}}
+.float-tag{
+  position:absolute;z-index:4;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:11px;
+  background:rgba(10,13,23,.82);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);
+  font-family:var(--mono);font-size:10px;color:var(--muted);box-shadow:0 14px 40px rgba(0,0,0,.55);
+  animation:float 6.5s ease-in-out infinite;
+}
+.float-tag b{color:var(--text);font-weight:600}
+.float-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.float-tag.tag-a{left:-38px;top:16%;animation-delay:-1.5s}
+.float-tag.tag-b{right:-34px;top:34%;animation-delay:-3s}
+.float-tag.tag-b .dot{background:var(--green);box-shadow:0 0 10px var(--green)}
+.float-tag.tag-c{left:6%;bottom:-20px;animation-delay:-4.5s}
+.float-tag.tag-c .dot{background:var(--pink);box-shadow:0 0 10px var(--pink)}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes ping{0%{transform:scale(.6);opacity:.9}80%,100%{transform:scale(2.3);opacity:0}}
+/* ---------- marquee ---------- */
+.marquee{position:relative;margin-top:96px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(8,10,17,.55);overflow:hidden}
+.marquee::before,.marquee::after{content:"";position:absolute;top:0;bottom:0;width:140px;z-index:2;pointer-events:none}
+.marquee::before{left:0;background:linear-gradient(90deg,var(--bg),transparent)}
+.marquee::after{right:0;background:linear-gradient(-90deg,var(--bg),transparent)}
+.marquee-label{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:16px;font-family:var(--mono);font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.marquee-label b{color:var(--violet-2);font-weight:600}
+.marquee-track{display:flex;gap:12px;width:max-content;animation:marq 52s linear infinite;will-change:transform}
+.marquee-track.rev{animation-direction:reverse;animation-duration:64s;margin-top:9px}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.mq-item{display:inline-flex;align-items:center;gap:9px;padding:5px 11px;border:1px solid rgba(255,255,255,.055);border-radius:7px;background:rgba(255,255,255,.02);font-family:var(--mono);font-size:10.5px;color:#8b94ad;white-space:nowrap;transition:color .2s,border-color .2s}
+.mq-item:hover{color:var(--cyan);border-color:rgba(76,201,240,.3)}
+.mq-item i{width:4px;height:4px;border-radius:50%;background:rgba(124,108,255,.7)}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:70px;background:var(--line);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.stat{background:linear-gradient(180deg,rgba(13,16,27,.95),rgba(7,9,16,.95));padding:34px 24px 30px;text-align:center;position:relative;overflow:hidden;transition:background .35s}
+.stat:hover{background:linear-gradient(180deg,rgba(22,26,44,.96),rgba(9,12,21,.96))}
+.stat::after{content:"";position:absolute;left:50%;bottom:0;width:60%;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(124,108,255,.7),transparent);transition:height .35s,background .35s}
+.stat:hover::after{height:2px;background:linear-gradient(90deg,transparent,var(--violet),var(--cyan),transparent)}
+.stat b{display:block;font-size:clamp(38px,4.6vw,58px);line-height:1;font-weight:800;letter-spacing:-.04em;background:linear-gradient(160deg,#fff 20%,#b9b2ff 55%,#7c6cff);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.stat > span{display:block;margin-top:12px;font-size:12px;color:var(--muted)}
+.stat small{display:block;margin-top:4px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--dim)}
+
+/* ---------- features / bento ---------- */
+.features-head{display:block}
+.features-head .lede{margin-top:24px;margin-left:auto;max-width:620px;text-align:right}
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:15px;margin-top:54px}
+.card{
+  position:relative;grid-column:span 4;min-height:288px;padding:28px;border-radius:var(--r);
+  border:1px solid var(--line);background:linear-gradient(160deg,rgba(17,20,33,.92),rgba(8,10,18,.94));
+  overflow:hidden;transition:transform .4s cubic-bezier(.2,.7,.3,1),border-color .4s,box-shadow .4s;
+  display:flex;flex-direction:column;
+}
+.card:hover{transform:translateY(-5px);border-color:rgba(124,108,255,.32);box-shadow:0 26px 60px -30px rgba(0,0,0,.9),0 0 44px -20px rgba(124,108,255,.4)}
+.card.span7{grid-column:span 7}.card.span5{grid-column:span 5}.card.span6{grid-column:span 6}.card.span12{grid-column:span 12;min-height:220px}
+.card .topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);background:linear-gradient(145deg,rgba(124,108,255,.22),rgba(76,201,240,.08));color:#c9c2ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico.cyan{background:linear-gradient(145deg,rgba(76,201,240,.2),rgba(45,212,167,.07));color:#a5e9ff}
+.ico.green{background:linear-gradient(145deg,rgba(45,212,167,.18),rgba(76,201,240,.06));color:#94eed6}
+.ico.pink{background:linear-gradient(145deg,rgba(247,37,133,.2),rgba(124,108,255,.08));color:#ffa8cf}
+.ico.amber{background:linear-gradient(145deg,rgba(255,209,102,.18),rgba(247,37,133,.06));color:#ffe1a0}
+.card .num{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.12em}
+.card h3{font-size:20px;font-weight:700;letter-spacing:-.01em;margin-bottom:9px}
+.card p{font-size:13.3px;color:var(--muted);line-height:1.75;max-width:560px}
+.card p code{font-size:.9em;color:#c9c2ff;background:rgba(124,108,255,.1);border:1px solid rgba(124,108,255,.16);padding:1px 5px;border-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.chips span{font-family:var(--mono);font-size:9.5px;color:#a9b1c8;background:rgba(255,255,255,.036);border:1px solid rgba(255,255,255,.075);padding:4px 8px;border-radius:5px;white-space:nowrap}
+.chips span.hot{color:#bfb8ff;border-color:rgba(124,108,255,.32);background:rgba(124,108,255,.1)}
+.card .grow{flex:1}
+.card .foot{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.055);font-family:var(--mono);font-size:9.5px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.card .foot b{color:var(--green);font-weight:500}
+
+/* orbit visual */
+.orbit{position:absolute;right:-42px;bottom:-52px;width:230px;height:230px;pointer-events:none;opacity:.85}
+.orbit .ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(124,108,255,.18)}
+.orbit .ring:nth-child(2){inset:30px;border-color:rgba(76,201,240,.16)}
+.orbit .ring:nth-child(3){inset:60px;border-color:rgba(247,37,133,.14)}
+.orbit .core{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:10px;background:linear-gradient(140deg,var(--violet),var(--pink));box-shadow:0 0 36px rgba(124,108,255,.75);display:grid;place-items:center}
+.orbit .core::before{content:"";width:0;height:0;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.orbit .sat{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);transform-origin:0 0;animation:sat 9s linear infinite}
+.orbit .sat:nth-of-type(2){background:var(--pink);box-shadow:0 0 14px var(--pink);animation-duration:13s;animation-direction:reverse}
+@keyframes sat{from{transform:rotate(0) translateX(112px)}to{transform:rotate(360deg) translateX(112px)}}
+
+/* mini timeline */
+.mini-tl{display:flex;flex-direction:column;gap:6px;margin-top:22px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.07);background:rgba(4,6,12,.55);position:relative;overflow:hidden}
+.mini-tl .row{display:flex;gap:3px;height:16px}
+.mini-tl .blk{height:100%;border-radius:3px;background:linear-gradient(90deg,rgba(124,108,255,.7),rgba(124,108,255,.35));border:1px solid rgba(124,108,255,.4)}
+.mini-tl .row:nth-child(2) .blk{background:linear-gradient(90deg,rgba(76,201,240,.65),rgba(76,201,240,.25));border-color:rgba(76,201,240,.35)}
+.mini-tl .row:nth-child(3) .blk{background:linear-gradient(90deg,rgba(45,212,167,.55),rgba(45,212,167,.18));border-color:rgba(45,212,167,.3)}
+.mini-tl .ph{position:absolute;top:8px;bottom:8px;left:20%;width:1.5px;background:var(--pink);box-shadow:0 0 8px var(--pink);animation:sweep2 8s ease-in-out infinite alternate}
+@keyframes sweep2{to{left:82%}}
+
+/* waveform */
+.wavebars{display:flex;align-items:center;gap:3px;height:54px;margin-top:22px}
+.wavebars i{flex:1;border-radius:2px;background:linear-gradient(180deg,#5ee7c0,#1a8f77);opacity:.8;animation:eq 1.4s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -.07s)}
+@keyframes eq{from{height:16%}to{height:100%}}
+
+/* code mini */
+.code-mini{margin-top:20px;border-radius:9px;border:1px solid rgba(255,255,255,.075);background:rgba(3,5,10,.65);padding:11px 12px;font-family:var(--mono);font-size:9.5px;color:#8f98b0;line-height:1.8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.code-mini .p{color:var(--green)}.code-mini .v{color:var(--cyan)}.code-mini .k{color:var(--violet-2)}
+
+/* subtitle preview */
+.sub-prev{margin-top:20px;display:flex;flex-direction:column;gap:5px}
+.sub-prev .line{padding:7px 10px;border-radius:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);font-size:10px;color:#c2c9dc;display:flex;align-items:center;gap:7px}
+.sub-prev .line i{font-style:normal;font-family:var(--mono);font-size:7px;color:var(--cyan);border:1px solid rgba(76,201,240,.25);border-radius:3px;padding:0 3px}
+.sub-prev .line:nth-child(2){background:rgba(124,108,255,.09);border-color:rgba(124,108,255,.25);color:#dedaff}
+
+/* proxy bars */
+.proxy{margin-top:22px;display:flex;flex-direction:column;gap:9px}
+.proxy .ln{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:8.5px;color:var(--dim)}
+.proxy .ln span{width:36px;flex:none}
+.proxy .bar{flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.proxy .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+.proxy .ln:nth-child(2) .bar i{background:linear-gradient(90deg,var(--cyan),var(--green))}
+.proxy .ln b{color:#cfd5e6;font-weight:500;width:32px;text-align:right}
+
+/* export progress */
+.export-vis{margin-top:22px;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:13px;background:rgba(4,6,12,.5)}
+.export-vis .rowa{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--dim);margin-bottom:8px}
+.export-vis .rowa b{color:var(--green);font-weight:500}
+.export-vis .trk{height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.export-vis .trk i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:0 0 12px rgba(76,201,240,.7);animation:fill 3.6s ease-in-out infinite}
+@keyframes fill{0%{width:8%}70%,100%{width:100%}}
+.presets{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.presets span{font-family:var(--mono);font-size:8px;color:#9aa3ba;border:1px solid rgba(255,255,255,.08);border-radius:4px;padding:2px 5px}
+.presets span.on{color:#bff8e9;border-color:rgba(45,212,167,.35);background:rgba(45,212,167,.08)}
+
+/* wide programmable card */
+.card.wide-card{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;min-height:200px}
+.card.wide-card .codebox{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(3,5,10,.7);padding:18px 20px;font-family:var(--mono);font-size:11px;line-height:1.9;color:#8f98b0;overflow:auto}
+.card.wide-card .codebox .c1{color:#6c7590}.card.wide-card .codebox .c2{color:var(--violet-2)}.card.wide-card .codebox .c3{color:var(--cyan)}.card.wide-card .codebox .c4{color:var(--green)}
+/* ---------- AI lab ---------- */
+.lab-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:60px;align-items:center}
+.lab-copy .lede{max-width:520px}
+.lab-list{list-style:none;display:grid;gap:10px;margin-top:26px}
+.lab-list li{display:flex;align-items:flex-start;gap:11px;font-size:13.2px;color:#b9c0d2}
+.lab-list li .tick{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;margin-top:2px;background:rgba(45,212,167,.1);border:1px solid rgba(45,212,167,.3);color:var(--green);font-size:9px}
+.lab-prompts{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.prompt{
+  border:1px solid var(--line);background:rgba(255,255,255,.025);padding:9px 14px;border-radius:999px;
+  font-size:12px;color:#aeb6ca;cursor:pointer;transition:.22s;font-family:inherit;
+}
+.prompt:hover{color:#fff;border-color:rgba(124,108,255,.4);background:rgba(124,108,255,.1)}
+.prompt.active{color:#fff;border-color:rgba(124,108,255,.65);background:linear-gradient(120deg,rgba(124,108,255,.3),rgba(76,201,240,.16));box-shadow:0 0 22px -6px rgba(124,108,255,.6)}
+.lab-note{margin-top:22px;font-family:var(--mono);font-size:9.5px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.lab-note i{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+
+.lab-panel{
+  position:relative;border:1px solid rgba(255,255,255,.11);border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,#0b0e19,#060810);
+  box-shadow:0 40px 90px -40px rgba(0,0,0,.95),0 0 70px -30px rgba(124,108,255,.5);
+}
+.lab-panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.lab-top{display:flex;align-items:center;gap:12px;height:42px;padding:0 17px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);font-family:var(--mono);font-size:9.5px;color:var(--dim)}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--green)}
+.live i{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 1.7s infinite}
+.lab-top .addr{margin-left:auto;color:var(--dim)}
+.lab-cmd{display:flex;align-items:flex-start;gap:10px;padding:18px 20px 14px;border-bottom:1px solid rgba(255,255,255,.055);font-family:var(--mono);font-size:12.5px;color:#e3e7f4;min-height:64px}
+.lab-cmd .sign{color:var(--cyan);flex:none;font-weight:700}
+.lab-cmd .caret{height:15px;vertical-align:-3px}
+.lab-log{padding:16px 20px;min-height:146px;display:flex;flex-direction:column;gap:7px;font-family:var(--mono);font-size:11.5px;line-height:1.75;color:#aab3c8}
+.lab-log .ll{display:flex;gap:8px;opacity:0;transform:translateY(5px)}
+.lab-log .ll.show{animation:lineIn .32s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes lineIn{to{opacity:1;transform:none}}
+.lab-log .ll .sig{flex:none;color:var(--dim)}
+.lab-log .ll b{color:#c9d1e4;font-weight:500}
+.lab-log .ll .args{color:var(--dim)}
+.lab-log .ll.ok{color:var(--green)}
+.lab-log .ll.ok .sig{color:var(--green)}
+.lab-log .ll.dim{color:var(--dim)}
+.lab-tl{padding:15px 20px 20px;border-top:1px solid rgba(255,255,255,.055);background:rgba(4,6,11,.5)}
+.lab-tl-head{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:8.5px;color:var(--dim);margin-bottom:9px}
+.lab-tl-head .tag{margin-left:auto;color:#aab3c8}
+.lab-tl-head .tag b{color:var(--cyan);font-weight:500}
+.lab-lane{display:flex;gap:2px;height:24px;border-radius:5px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.045);padding:2px;margin-bottom:5px;overflow:hidden}
+.lab-lane .lc{height:100%;border-radius:3px;background:linear-gradient(180deg,#7c6cff,#5546d6);border:1px solid rgba(255,255,255,.16);opacity:0;animation:clipIn .4s cubic-bezier(.2,.8,.3,1) forwards;animation-delay:var(--cd,0s);min-width:3px;position:relative}
+.lab-lane .lc::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent 55%)}
+.lab-lane .lc.alt{background:linear-gradient(180deg,#4cc9f0,#238bb0)}
+.lab-lane .lc.pink{background:linear-gradient(180deg,#f72585,#b01860)}
+.lab-lane.audio{gap:1px;align-items:center;border-color:rgba(45,212,167,.12);background:rgba(45,212,167,.03)}
+.lab-lane.audio .lc{background:linear-gradient(180deg,rgba(45,212,167,.85),rgba(45,212,167,.3));border-color:rgba(45,212,167,.2);border-radius:1px;height:var(--h,60%)}
+@keyframes clipIn{to{opacity:1}}
+.lab-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-family:var(--mono);font-size:8.5px;color:var(--dim)}
+.lab-foot b{color:var(--text);font-weight:500;font-size:11px}
+
+/* ---------- protocols ---------- */
+.proto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:46px}
+.proto{position:relative;padding:24px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(160deg,rgba(16,19,32,.9),rgba(7,9,16,.92));overflow:hidden;transition:.3s}
+.proto:hover{border-color:rgba(76,201,240,.35);transform:translateY(-3px)}
+.proto .pt{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.proto .pt span{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;color:var(--dim)}
+.proto .pt em{font-style:normal;font-family:var(--mono);font-size:9px;padding:3px 7px;border-radius:5px;color:var(--cyan);background:rgba(76,201,240,.08);border:1px solid rgba(76,201,240,.2)}
+.proto h3{font-size:18px;margin-bottom:6px}
+.proto p{font-size:12.3px;color:var(--muted);line-height:1.7}
+.proto .endpoint{margin-top:15px;font-family:var(--mono);font-size:10.5px;color:#dce2f0;background:rgba(3,5,10,.6);border:1px solid rgba(255,255,255,.06);border-radius:7px;padding:8px 10px;display:flex;align-items:center;gap:7px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.proto .endpoint i{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+
+/* code window */
+.code-win{margin-top:18px;border:1px solid rgba(255,255,255,.1);border-radius:16px;overflow:hidden;background:#05070d;box-shadow:0 34px 80px -40px rgba(0,0,0,.95)}
+.code-head{display:flex;align-items:center;gap:6px;padding:0 12px;height:46px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);overflow-x:auto;scrollbar-width:none}
+.code-head::-webkit-scrollbar{display:none}
+.code-tab{background:transparent;border:1px solid transparent;border-radius:7px;padding:6px 12px;font-family:var(--mono);font-size:10px;color:var(--dim);cursor:pointer;white-space:nowrap;transition:.2s}
+.code-tab:hover{color:#cfd5e6;background:rgba(255,255,255,.04)}
+.code-tab.active{color:#fff;background:rgba(124,108,255,.16);border-color:rgba(124,108,255,.32)}
+.code-head .copy{margin-left:auto;flex:none;background:transparent;border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-family:var(--mono);font-size:9px;color:var(--dim);cursor:pointer;transition:.2s}
+.code-head .copy:hover{color:#fff;border-color:rgba(124,108,255,.4)}
+.code-body{position:relative;min-height:206px}
+.code-pane{display:none;padding:20px 22px;overflow-x:auto}
+.code-pane.active{display:block}
+.code-pane pre{font-family:var(--mono);font-size:12.5px;line-height:2.05;color:#b6bed2;tab-size:2}
+.code-pane .pr{color:var(--green);user-select:none}
+.code-pane .st{color:var(--cyan)}
+.code-pane .kw{color:var(--violet-2)}
+.code-pane .cm{color:#5b647c}
+.code-pane .num{color:var(--amber)}
+.code-foot{display:flex;align-items:center;gap:8px;padding:9px 18px;border-top:1px solid rgba(255,255,255,.05);font-family:var(--mono);font-size:8.5px;color:var(--dim);background:rgba(255,255,255,.015)}
+.code-foot i{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+
+/* ---------- quick start ---------- */
+.start-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:18px;margin-top:48px;align-items:start}
+.steps{display:flex;flex-direction:column;gap:12px}
+.step{display:flex;gap:16px;padding:22px 24px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(150deg,rgba(16,19,32,.88),rgba(7,9,16,.92));transition:.3s}
+.step:hover{border-color:rgba(124,108,255,.3)}
+.step .n{width:32px;height:32px;border-radius:9px;flex:none;display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:#c9c2ff;background:rgba(124,108,255,.12);border:1px solid rgba(124,108,255,.28)}
+.step h3{font-size:15px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.step h3 em{font-style:normal;font-family:var(--mono);font-size:8px;color:var(--dim);font-weight:400;letter-spacing:.1em}
+.step p{font-size:13px;color:#b6bed2;line-height:1.75}
+.term{margin-top:14px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:#04060b;overflow:hidden;position:relative}
+.term-head{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.055);background:rgba(255,255,255,.02)}
+.term-head i{width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8}
+.term-head i:nth-child(2){background:#febc2e}.term-head i:nth-child(3){background:#28c840}
+.term-head span{margin-left:6px;font-family:var(--mono);font-size:8.5px;color:var(--dim)}
+.term-head .copy{margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:2px 7px;font-family:var(--mono);font-size:8px;color:var(--dim);cursor:pointer;transition:.2s}
+.term-head .copy:hover{color:#fff;border-color:rgba(124,108,255,.4)}
+.term pre{padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:2;color:#b6bed2;overflow-x:auto}
+.term .pr{color:var(--green)}
+.term .out{color:#5b647c}
+.term .cy{color:var(--cyan)}
+
+.side-card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,rgba(16,19,32,.9),rgba(7,9,16,.94));padding:26px;position:relative;overflow:hidden}
+.side-card h3{font-size:15px;margin-bottom:18px;color:#f0f3ff;display:flex;align-items:center;gap:8px}
+.side-card h3 svg{width:16px;height:16px;stroke:var(--cyan);fill:none;stroke-width:1.7}
+.kv{display:flex;flex-direction:column;gap:14px}
+.kv .row{display:flex;align-items:flex-start;gap:14px;font-size:12.5px;line-height:1.7}
+.kv .row b{width:92px;flex:none;color:#99a3ba;font-weight:400;font-family:var(--mono);font-size:10.5px;padding-top:2px;letter-spacing:0}
+.kv .row span{color:#dce2f0}
+.kv .row code{font-family:var(--mono);font-size:10.5px;color:#8fe6ff;background:rgba(76,201,240,.12);border:1px solid rgba(76,201,240,.26);padding:2px 5px;border-radius:3px;word-break:break-all}
+.side-note{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);font-family:var(--mono);font-size:10px;line-height:1.85;color:#9aa6c0}
+.side-note b{color:#c9c2ff;font-weight:500}
+
+/* ---------- final cta ---------- */
+.final{padding:30px 0 110px}
+.cta-panel{position:relative;overflow:hidden;border-radius:32px;border:1px solid rgba(124,108,255,.3);padding:clamp(54px,8vw,96px) 32px;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(124,108,255,.26),transparent 62%),radial-gradient(ellipse at 50% 72%,rgba(76,201,240,.09),transparent 55%),linear-gradient(180deg,#0b0d18,#060810);box-shadow:0 50px 120px -50px rgba(0,0,0,.95),0 0 90px -40px rgba(124,108,255,.55)}
+.cta-panel::before,.cta-panel::after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(1px)}
+.cta-panel::before{width:520px;height:520px;left:-220px;top:-260px;border:1px solid rgba(124,108,255,.18);box-shadow:0 0 120px rgba(124,108,255,.08) inset}
+.cta-panel::after{width:620px;height:620px;right:-280px;bottom:-360px;border:1px solid rgba(76,201,240,.14);box-shadow:0 0 140px rgba(76,201,240,.06) inset}
+.cta-panel .eyebrow{justify-content:center;position:relative;z-index:1}
+.cta-panel h2{position:relative;z-index:1;font-size:clamp(38px,6.4vw,78px);line-height:1.05;letter-spacing:-.04em;font-weight:850;max-width:900px;width:fit-content;margin-inline:auto;text-align:center}
+.cta-panel h2 em{font-style:normal;background:linear-gradient(100deg,var(--violet-2),var(--cyan) 52%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cta-panel p{position:relative;z-index:1;color:var(--muted);max-width:560px;margin:20px auto 0;font-size:14px}
+.cta-actions{position:relative;z-index:1;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:34px}
+.cta-repo{position:relative;z-index:1;margin-top:26px;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.cta-repo a{color:#aab3c8;border-bottom:1px dashed rgba(255,255,255,.2);transition:.2s}
+.cta-repo a:hover{color:var(--cyan);border-color:var(--cyan)}
+
+/* ---------- footer ---------- */
+.footer{border-top:1px solid var(--line);padding:38px 0 44px;background:rgba(4,5,10,.5)}
+.foot-grid{display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}
+.foot-brand{display:flex;align-items:center;gap:12px}
+.foot-brand .logo-mark{width:28px;height:28px;border-radius:8px}
+.foot-brand .logo-mark svg{width:12px;height:12px}
+.foot-brand b{font-size:14px;display:block;line-height:1.2}
+.foot-brand span{font-family:var(--mono);font-size:8.5px;color:var(--dim);letter-spacing:.06em}
+.foot-links{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+.foot-links a{transition:color .2s}
+.foot-links a:hover{color:var(--text)}
+.foot-copy{font-family:var(--mono);font-size:9px;color:#4d556c;text-align:right}
+.foot-copy b{color:#8c94a9;font-weight:400}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:28px;z-index:100;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:11px 18px;border-radius:10px;border:1px solid rgba(45,212,167,.35);background:rgba(8,14,14,.94);backdrop-filter:blur(14px);font-family:var(--mono);font-size:11px;color:#bff8e9;box-shadow:0 18px 50px rgba(0,0,0,.6);transition:.3s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+  .ed-body{grid-template-columns:138px minmax(0,1fr) 210px}
+  .float-tag.tag-a{left:-10px}.float-tag.tag-b{right:-10px}
+  .lab-grid{gap:36px}
+  .nav-links a{padding:8px 10px}
+}
+@media (max-width:980px){
+  .section{padding:96px 0}
+  .bento{grid-template-columns:repeat(2,1fr)}
+  .card,.card.span7,.card.span5,.card.span6{grid-column:span 1}
+  .card.span12{grid-column:span 2}
+  .card.wide-card{grid-template-columns:1fr;gap:20px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .lab-grid{grid-template-columns:1fr;gap:42px}
+  .proto-grid{grid-template-columns:1fr}
+  .start-grid{grid-template-columns:1fr}
+  .features-head .lede{text-align:left;margin-left:0}
+  .ed-body{grid-template-columns:130px minmax(0,1fr)}
+  .ed-right{display:none}
+  .float-tag.tag-b{display:none}
+}
+@media (max-width:820px){
+  .nav-links{
+    position:absolute;left:20px;right:20px;top:74px;display:none;flex-direction:column;align-items:stretch;
+    padding:12px;border-radius:14px;border:1px solid var(--line-2);background:rgba(8,10,18,.97);backdrop-filter:blur(20px);box-shadow:0 30px 60px rgba(0,0,0,.7);
+  }
+  .nav.open .nav-links{display:flex}
+  .nav-links a{padding:12px 14px;font-size:14px}
+  .menu-btn{display:inline-flex}
+  .nav-gh span{display:none}
+  .nav-gh{padding:0 11px}
+  .hero{padding-top:130px}
+  .hero-meta{gap:12px 18px}
+  .ed-body{grid-template-columns:minmax(0,1fr);height:330px}
+  .ed-left{display:none}
+  .ed-center{padding:12px}
+  .float-tag{display:none}
+  .editor{transform:none}
+  .footer{padding:30px 0}
+  .foot-grid{justify-content:center;text-align:center}
+  .foot-copy{text-align:center;width:100%}
+}
+@media (max-width:640px){
+  .wrap{width:calc(100% - 32px)}
+  .section{padding:80px 0}
+  h1.hero-title{font-size:clamp(42px,12.5vw,64px);letter-spacing:-.03em}
+  .lang-btn{padding:5px 7px;font-size:9px}
+  .hero-sub{font-size:14px}
+  .quick-line{display:block}
+  .hero-cta{flex-direction:column;align-items:stretch}
+  .hero-cta .btn{width:100%}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:26px 14px}
+  .bento{grid-template-columns:1fr}
+  .card.span12{grid-column:span 1}
+  .card{padding:23px;min-height:0}
+  .card.wide-card{grid-column:span 1}
+  .ed-top .ed-file{max-width:150px}
+  .ed-status{display:none}
+  .ed-tl-heads{display:none}
+  .ed-tl-body{grid-template-columns:1fr}
+  .ed-tl-lanes{padding-left:8px;padding-right:8px}
+  .card .orbit{opacity:.5}
+  .cta-panel{border-radius:22px}
+  .code-pane{padding:16px}
+  .code-pane pre{font-size:10.5px}
+  .lab-log{min-height:130px;font-size:10.5px}
+  .lab-cmd{font-size:11.5px}
+  .marquee{margin-top:70px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  .reveal{opacity:1;transform:none}
+  .cursor-glow{display:none}
+  .blob{opacity:.35}
+}
+
+</style>
+</head>
+<body>
+<div class="progress"><i id="progressBar"></i></div>
+<div class="aurora" aria-hidden="true">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+</div>
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+<div class="noise" aria-hidden="true"></div>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+<div class="site">
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="YGCut 首页">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></span>
+      <span>YGCut<small>AI VIDEO STATION</small></span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#features" data-i18n="nav.features">能力</a>
+      <a href="#ai" data-i18n="nav.ai">AI 控制</a>
+      <a href="#integrate" data-i18n="nav.integrate">接入方式</a>
+      <a href="#start" data-i18n="nav.start">快速开始</a>
+    </nav>
+    <div class="nav-right">
+      <div class="lang-switch" role="group" aria-label="Language / 语言">
+        <button class="lang-btn active" type="button" data-lang="zh" aria-pressed="true">中文</button>
+        <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="nav-gh" href="https://github.com/gyz-111/jianji" target="_blank" rel="noopener noreferrer" aria-label="前往 GitHub 仓库">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.18c-3.2.7-3.88-1.36-3.88-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span>GitHub</span><b>↗</b>
+      </a>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="打开菜单" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-head">
+        <div class="hero-pill reveal" data-i18n-html="hero.pill"><span class="pulse"></span>AI-Native Video Editor <b>v1.0.0</b></div>
+        <h1 class="hero-title">
+          <span class="line reveal" style="--d:.05s" data-i18n="hero.line1">把一句话，</span>
+          <span class="line grad reveal" style="--d:.14s" data-i18n="hero.line2">剪成一部片。</span>
+        </h1>
+        <p class="hero-sub reveal" style="--d:.22s" data-i18n-html="hero.sub">
+          <b>YGCut</b> 是一台 AI 可控的桌面剪辑工作站。79 个原子化剪辑工具，让 DeepSeek 或任何模型直接接管时间线——从粗剪、字幕、调音到导出，全程不用碰鼠标。
+        </p>
+        <div class="hero-cta reveal" style="--d:.3s">
+          <a class="btn btn-primary" href="https://github.com/gyz-111/jianji" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.18c-3.2.7-3.88-1.36-3.88-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+            <span data-i18n="btn.github">前往 GitHub</span>
+          </a>
+          <a class="btn btn-ghost" href="#ai">
+            <span data-i18n="btn.watch">看看它怎么剪</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          </a>
+        </div>
+        <div class="hero-meta reveal" style="--d:.38s">
+          <span><i></i><span data-i18n="meta.win">Windows · Electron</span></span>
+          <span><i></i><span data-i18n="meta.ff">内置 FFmpeg</span></span>
+          <span><i></i><span data-i18n="meta.tools">79 Tools · JSON-RPC</span></span>
+          <span><i></i><span data-i18n="meta.local">100% Local</span></span>
+        </div>
+      </div>
+
+      <div class="hero-stage reveal" style="--d:.46s">
+        <div class="float-tag tag-a"><span class="dot"></span>clip.split <b>00:03.50</b></div>
+        <div class="float-tag tag-b"><span class="dot"></span>EBU R128 <b>−16.0 LUFS</b></div>
+        <div class="float-tag tag-c"><span class="dot"></span>export <b>1080p · done</b></div>
+
+        <div class="editor spot" aria-hidden="true">
+          <div class="ed-top">
+            <div class="ed-dots"><i></i><i></i><i></i></div>
+            <div class="ed-file"><span class="ed-badge">PROJECT</span>summer_final.ygcut.json</div>
+            <div class="ed-status"><span class="pulse"></span>RPC :52717</div>
+          </div>
+          <div class="ed-body">
+            <aside class="ed-left">
+              <div class="ed-tabs"><span class="on" data-i18n="mock.tab1">素材</span><span data-i18n="mock.tab2">特效</span><span data-i18n="mock.tab3">转场</span></div>
+              <div class="ed-thumbs">
+                <div class="thumb th1"><span>beach.mp4</span><i>4K</i></div>
+                <div class="thumb th2"><span>drone.mov</span><i>12s</i></div>
+                <div class="thumb th3"><span>talk_01.mp4</span><i>4K</i></div>
+                <div class="thumb th4"><span>bgm.mp3</span><i>128s</i></div>
+              </div>
+              <div class="ed-import" data-i18n="mock.import">+ 导入素材</div>
+            </aside>
+            <div class="ed-center">
+              <div class="ed-preview">
+                <div class="sun"></div>
+                <div class="mountains m1"></div>
+                <div class="mountains m2"></div>
+                <div class="preview-text">SUMMER<span>2026 / CUT 01</span></div>
+                <div class="preview-tag">REC ● 00:42:13</div>
+                <div class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div>
+              </div>
+              <div class="ed-transport">
+                <span>00:00:42:13</span><span class="dim">/ 00:02:18:00</span>
+                <div class="tp"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+            <aside class="ed-right">
+              <div class="ed-ai-head"><span class="pulse"></span><span data-i18n="mock.ready">AI 控制已就绪</span> <b>79 TOOLS</b></div>
+              <div class="ed-chat">
+                <div class="bubble sys" data-i18n="mock.sys">时间线已就绪，工具全部在线。</div>
+                <div class="bubble me" data-i18n="mock.me">把第 2 段放慢到 0.5×，加点淡入淡出</div>
+                <div class="bubble ai" data-i18n-html="mock.ai">✓ <code>clip.update</code> speed=0.5 · 已应用</div>
+              </div>
+              <div class="ed-input"><span class="typed" id="typedCmd"></span><span class="caret"></span></div>
+              <div class="ed-quick"><span data-i18n="mock.q1">去静音</span><span data-i18n="mock.q2">竖屏</span><span data-i18n="mock.q3">加字幕</span></div>
+            </aside>
+          </div>
+          <div class="ed-timeline">
+            <div class="ed-tl-top">
+              <span class="pillx" data-i18n="mock.vtrack">视频轨</span><span class="pillx" data-i18n="mock.atrack">音频轨</span><span class="pillx" data-i18n="mock.snap">吸附 开</span>
+              <span class="tl-stats" data-i18n="mock.stats">18 片段 · 3 轨 · 02:18</span>
+            </div>
+            <div class="ed-tl-body">
+              <div class="ed-tl-heads"><span>V2</span><span>V1</span><span>A1</span></div>
+              <div class="ed-tl-lanes">
+                <div class="lane">
+                  <div class="clip c-v3" style="width:24%;margin-left:56%">TITLE · YGCut</div>
+                </div>
+                <div class="lane">
+                  <div class="clip c-v1" style="width:23%">beach_01</div>
+                  <div class="clip c-v1" style="width:17%">drone_02</div>
+                  <div class="clip c-v2" style="width:26%">talk_03</div>
+                  <div class="clip c-v1" style="width:18%">b-roll</div>
+                </div>
+                <div class="lane wave">
+                  <div class="clip c-a1" style="width:86%"></div>
+                </div>
+                <div class="playhead"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scroll-hint reveal" style="--d:.55s"><span>SCROLL TO EXPLORE</span></div>
+    </div>
+  </section>
+
+  <!-- ============ MARQUEE + STATS ============ -->
+  <section class="marquee" aria-label="内置 AI 工具">
+    <div class="marquee-label" data-i18n-html="marquee.label"><b>79</b> 个工具 · 一句话调度 · <span>json-rpc 2.0</span></div>
+    <div class="marquee-track" id="mq1"></div>
+    <div class="marquee-track rev" id="mq2"></div>
+  </section>
+
+  <section class="section" style="padding-top:70px;padding-bottom:30px">
+    <div class="wrap">
+      <div class="stats reveal">
+        <div class="stat"><b><span data-count="79">0</span></b><span data-i18n="stat.tools">原子化剪辑工具</span><small>CLIP / TRACK / AUDIO / EXPORT</small></div>
+        <div class="stat"><b><span data-count="3">0</span></b><span data-i18n="stat.ways">种零 SDK 接入方式</span><small>TCP · HTTP · STDIO</small></div>
+        <div class="stat"><b><span data-count="100">0</span>%</b><span data-i18n="stat.local">本地处理，素材不出机</span><small>127.0.0.1 ONLY</small></div>
+        <div class="stat"><b><span data-count="4">0</span>K</b><span data-i18n="stat.export">最高导出预设</span><small>H.264 / H.265 / VP9</small></div>
+      </div>
+    </div>
+  </section>
+<!-- ============ FEATURES ============ -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="features-head">
+        <div>
+          <div class="eyebrow reveal"><span class="sq"></span>THE WORKSTATION</div>
+          <h2 class="title reveal" style="--d:.05s" data-i18n-html="features.title">不是给剪辑软件加个<span class="nb">聊天框</span>，<br><em>而是让 AI 成为剪辑师。</em></h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s" data-i18n="features.lede">每个动作都是可调用、可组合、可回滚的工具。模型看到的是状态，写下的是一条条 RPC——而你看到的，是时间线真的动了。</p>
+      </div>
+
+      <div class="bento">
+        <article class="card span7 spot reveal">
+          <div class="topline"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="3.4"/></svg></div><span class="num">01 / AI NATIVE</span></div>
+          <h3 data-i18n="c1.title">AI 原生，不是外挂</h3>
+          <p data-i18n-html="c1.desc">切、移、裁、变速、转场、字幕、调音、导出——全部拆成原子工具。模型不必“看懂界面”，直接调用 <code>clip.split</code>、<code>edit.autoCutBeats</code> 就能落地。</p>
+          <div class="chips"><span class="hot">clip.split</span><span>edit.speedRamp</span><span>transition.add</span><span>text.fromSrt</span><span>audio.normalize</span></div>
+          <div class="foot"><b>●</b> <span data-i18n="c1.foot">79 个工具全部可通过 JSON-RPC 调用</span></div>
+          <div class="orbit" aria-hidden="true"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="core"></div><div class="sat"></div><div class="sat"></div></div>
+        </article>
+
+        <article class="card span5 spot reveal" style="--d:.06s">
+          <div class="topline"><div class="ico cyan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><path d="M7 4v4m6-4v4m4-4v4M5 16v4m8-4v4m6-4v4"/></svg></div><span class="num">02 / TIMELINE</span></div>
+          <h3 data-i18n="c2.title">完整的时间线手感</h3>
+          <p data-i18n="c2.desc">多视频轨、音频轨、文字/字幕层，分割、裁切、吸附、标记、波纹删除、撤销重做，一个不少。</p>
+          <div class="mini-tl" aria-hidden="true">
+            <div class="row"><div class="blk" style="width:28%;margin-left:46%"></div></div>
+            <div class="row"><div class="blk" style="width:19%"></div><div class="blk" style="width:13%"></div><div class="blk" style="width:24%"></div><div class="blk" style="width:15%"></div><div class="blk" style="width:17%"></div></div>
+            <div class="row"><div class="blk" style="width:88%"></div></div>
+            <div class="ph"></div>
+          </div>
+          <div class="foot"><b>●</b> <span data-i18n="c2.foot">所见即所得 · Canvas 渲染 · 丝滑缩放</span></div>
+        </article>
+
+        <article class="card spot reveal">
+          <div class="topline"><div class="ico green"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14M3 9h4m10 0h4M3 15h4m10 0h4"/></svg></div><span class="num">03 / ENGINE</span></div>
+          <h3 data-i18n="c3.title">FFmpeg 渲染内核</h3>
+          <p data-i18n="c3.desc">内置 ffmpeg / ffprobe，探测、缩略图、波形、精确切割、代理生成全部本地完成，不依赖云端。</p>
+          <div class="code-mini"><span class="p">$</span> ffmpeg <span class="k">-i</span> in.mp4 <span class="k">-vf</span> <span class="v">scale=1920:-2</span> …</div>
+          <div class="foot"><b>●</b> <span data-i18n="c3.foot">便携版随包附带 · 无需额外安装</span></div>
+        </article>
+
+        <article class="card spot reveal" style="--d:.06s">
+          <div class="topline"><div class="ico green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-7v10m4-13v16m4-11v6m4-8v10"/></svg></div><span class="num">04 / AUDIO</span></div>
+          <h3 data-i18n="c4.title">把声音也交给它</h3>
+          <p data-i18n="c4.desc">EBU R128 响度归一、自动去静音、降噪、淡入淡出、卡点切分，一次调用完成整套声音工程。</p>
+          <div class="wavebars" aria-hidden="true">
+            <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i><i style="--i:19"></i>
+          </div>
+          <div class="foot"><b>●</b> <span data-i18n="c4.foot">−16 LUFS · 自动对齐 · 人声更清楚</span></div>
+        </article>
+
+        <article class="card spot reveal" style="--d:.12s">
+          <div class="topline"><div class="ico pink"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h5m-5-4h10M7 7h6"/></svg></div><span class="num">05 / CAPTIONS</span></div>
+          <h3 data-i18n="c5.title">字幕与文字，一步到位</h3>
+          <p data-i18n="c5.desc">导入 SRT / VTT、批量生成字幕条、片头片尾标题，样式、位置、时间轴都能被工具直接改写。</p>
+          <div class="sub-prev" aria-hidden="true">
+            <div class="line"><i>00:04</i>今天，我们把夏天剪成一支片。</div>
+            <div class="line"><i>00:07</i>这一刀，交给 AI 来下。</div>
+          </div>
+          <div class="foot"><b>●</b> text.fromSrt · text.subtitles · text.add</div>
+        </article>
+
+        <article class="card span6 spot reveal">
+          <div class="topline"><div class="ico cyan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg></div><span class="num">06 / PROXY</span></div>
+          <h3 data-i18n="c6.title">4K 素材也丝滑拖拽</h3>
+          <p data-i18n="c6.desc">自动生成 480p / 540p / 720p 代理文件，剪辑用代理、导出回原片，大工程不再卡顿。</p>
+          <div class="proxy" aria-hidden="true">
+            <div class="ln"><span>SOURCE</span><div class="bar"><i style="width:100%"></i></div><b>4K</b></div>
+            <div class="ln"><span>PROXY</span><div class="bar"><i style="width:42%"></i></div><b>540p</b></div>
+            <div class="ln"><span>EXPORT</span><div class="bar"><i style="width:100%"></i></div><b>4K</b></div>
+          </div>
+          <div class="foot"><b>●</b> proxy.build · proxy.status · 按需切换</div>
+        </article>
+
+        <article class="card span6 spot reveal" style="--d:.06s">
+          <div class="topline"><div class="ico amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div><span class="num">07 / EXPORT</span></div>
+          <h3 data-i18n="c7.title">导出，也只是一次调用</h3>
+          <p data-i18n="c7.desc">H.264 / H.265 / VP9、1080p / 4K、MP3 / WAV、GIF 预览。进度、文件大小、完成事件都能被轮询或订阅。</p>
+          <div class="export-vis" aria-hidden="true">
+            <div class="rowa"><span>export · h264-1080p</span><b>100% · DONE</b></div>
+            <div class="trk"><i></i></div>
+          </div>
+          <div class="presets"><span class="on">H.264</span><span>H.265</span><span>VP9</span><span>4K</span><span>GIF</span><span>MP3</span></div>
+        </article>
+
+        <article class="card span12 wide-card spot reveal">
+          <div>
+            <div class="topline"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg></div><span class="num">08 / PROGRAMMABLE</span></div>
+            <h3 data-i18n="c8.title">把整条工作流，写成代码</h3>
+            <p data-i18n="c8.desc">批量处理、竖屏切片、片头片尾预设、项目 JSON 导入导出。一旦剪辑变成工具，它就能被脚本、Agent、流水线任意组合。</p>
+            <div class="chips"><span class="hot">batch.run</span><span>preset.verticalShorts</span><span>project.exportJson</span><span>export.wait</span></div>
+          </div>
+          <div class="codebox" aria-hidden="true"><span class="c1" data-i18n="c8.comment">// 一句话，跑完一整条流水线</span><br><span class="c2">POST</span> /rpc<br>{<br>&nbsp;&nbsp;<span class="c3">"method"</span>: <span class="c4">"batch.run"</span>,<br>&nbsp;&nbsp;<span class="c3">"params"</span>: {<br>&nbsp;&nbsp;&nbsp;&nbsp;<span class="c3">"steps"</span>: [<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c4">"edit.removeSilence"</span>,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c4">"preset.verticalShorts"</span>,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c4">"export.start"</span><br>&nbsp;&nbsp;&nbsp;&nbsp;]<br>&nbsp;&nbsp;}<br>}</div>
+        </article>
+      </div>
+    </div>
+  </section>
+<!-- ============ AI LAB ============ -->
+  <section class="section" id="ai">
+    <div class="wrap">
+      <div class="lab-grid">
+        <div class="lab-copy">
+          <div class="eyebrow reveal"><span class="sq"></span>AI CONTROL PLANE</div>
+          <h2 class="title reveal" style="--d:.05s" data-i18n-html="lab.title">你说人话，<br><em>它写 RPC。</em></h2>
+          <p class="lede reveal" style="--d:.1s" data-i18n="lab.lede">内置中文指令解析器，常见需求直接执行；接入 DeepSeek harness 后，模型会自己规划工具调用、读取时间线状态、失败重试。每一步都实时回写 GUI，每一次改动都可撤销。</p>
+          <ul class="lab-list reveal" style="--d:.16s">
+            <li><span class="tick">✓</span><span data-i18n-html="lab.li1">先 <code>state.get</code> 观察，再动手，不盲剪</span></li>
+            <li><span class="tick">✓</span><span data-i18n="lab.li2">工具失败自动换参数重试，而不是放弃</span></li>
+            <li><span class="tick">✓</span><span data-i18n="lab.li3">所有变更进入撤销栈，和手工剪辑完全一致</span></li>
+            <li><span class="tick">✓</span><span data-i18n="lab.li4">SSE 事件流实时推送，外部 UI 也能同步</span></li>
+          </ul>
+          <div class="lab-prompts reveal" style="--d:.22s" id="labPrompts">
+            <button class="prompt active" type="button" data-i="0" data-i18n="lab.p0">把这段口播的静音全删掉</button>
+            <button class="prompt" type="button" data-i="1" data-i18n="lab.p1">做成 1080×1920 竖屏短视频</button>
+            <button class="prompt" type="button" data-i="2" data-i18n="lab.p2">跟着鼓点，每 2 秒切一刀</button>
+            <button class="prompt" type="button" data-i="3" data-i18n="lab.p3">音量统一到 −16 LUFS</button>
+            <button class="prompt" type="button" data-i="4" data-i18n="lab.p4">导出 720p 到桌面</button>
+          </div>
+          <div class="lab-note reveal" style="--d:.28s"><i></i><span data-i18n="lab.note">点击指令，观察左侧时间线如何被重写</span></div>
+        </div>
+
+        <div class="lab-panel reveal" style="--d:.12s">
+          <div class="lab-top">
+            <span class="live"><i></i>LIVE RPC</span>
+            <span>127.0.0.1:52717</span>
+            <span class="addr">json-rpc 2.0</span>
+          </div>
+          <div class="lab-cmd"><span class="sign">›</span><span id="labCmd" data-i18n="lab.cmd0">把这段口播的静音全删掉</span><span class="caret"></span></div>
+          <div class="lab-log" id="labLog" aria-live="polite"></div>
+          <div class="lab-tl">
+            <div class="lab-tl-head"><span>V1</span><span>PROGRAM</span><span class="tag"><b id="labStat">18</b> clips</span></div>
+            <div class="lab-lane" id="labLane"></div>
+            <div class="lab-lane audio" id="labAudio"></div>
+            <div class="lab-foot"><span>playhead <b id="labTime">00:42</b></span><span id="labMeta">14 cuts · −42.6s</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INTEGRATIONS ============ -->
+  <section class="section" id="integrate" style="padding-top:40px">
+    <div class="wrap">
+      <div class="center">
+        <div class="eyebrow reveal"><span class="sq"></span>ZERO SDK</div>
+        <h2 class="title reveal" style="--d:.05s" data-i18n-html="proto.title">三种接法，<em>不需要 SDK。</em></h2>
+        <p class="lede reveal" style="--d:.1s" data-i18n="proto.lede">只要会发 JSON，就能剪视频。TCP、HTTP、stdio 共用同一套 79 个工具，语言、框架、模型都不设限。</p>
+      </div>
+
+      <div class="proto-grid">
+        <article class="proto spot reveal">
+          <div class="pt"><span>PROTOCOL 01</span><em>TCP</em></div>
+          <h3 data-i18n="proto1.title">长连接代理</h3>
+          <p data-i18n="proto1.desc">换行分隔的 JSON-RPC 2.0，适合常驻 Agent、Python 脚本、本地模型循环调用。</p>
+          <div class="endpoint"><i></i>tcp://127.0.0.1:52717</div>
+        </article>
+        <article class="proto spot reveal" style="--d:.06s">
+          <div class="pt"><span>PROTOCOL 02</span><em>HTTP</em></div>
+          <h3 data-i18n="proto2.title">浏览器 / 自动化</h3>
+          <p data-i18n-html="proto2.desc"><code>GET /tools</code>、<code>POST /rpc</code>、<code>GET /state</code>，以及 SSE 事件流，curl 就能跑。</p>
+          <div class="endpoint"><i></i>http://127.0.0.1:52718</div>
+        </article>
+        <article class="proto spot reveal" style="--d:.12s">
+          <div class="pt"><span>PROTOCOL 03</span><em>STDIO</em></div>
+          <h3 data-i18n="proto3.title">Harness 子进程</h3>
+          <p data-i18n-html="proto3.desc">由 harness 直接拉起 <code>YGCut.exe --stdio</code>，进程级隔离，最适合 DeepSeek 工具链。</p>
+          <div class="endpoint"><i></i>YGCut.exe --stdio</div>
+        </article>
+      </div>
+
+      <div class="code-win reveal" style="--d:.15s">
+        <div class="code-head">
+          <button class="code-tab active" type="button" data-pane="p-tcp">TCP</button>
+          <button class="code-tab" type="button" data-pane="p-http">HTTP</button>
+          <button class="code-tab" type="button" data-pane="p-stdio">STDIO</button>
+          <button class="code-tab" type="button" data-pane="p-deepseek">DeepSeek</button>
+          <button class="copy" type="button" id="copyCode">复制</button>
+        </div>
+        <div class="code-body">
+          <div class="code-pane active" id="p-tcp">
+<pre><span class="cm" data-i18n="code.c1"># 换行分隔的 JSON-RPC 2.0</span>
+<span class="pr">$</span> nc 127.0.0.1 52717
+{<span class="st">"jsonrpc"</span>:<span class="st">"2.0"</span>,<span class="st">"id"</span>:<span class="num">1</span>,<span class="st">"method"</span>:<span class="st">"state.get"</span>}
+{<span class="st">"jsonrpc"</span>:<span class="st">"2.0"</span>,<span class="st">"id"</span>:<span class="num">2</span>,<span class="st">"method"</span>:<span class="st">"clip.split"</span>,
+ <span class="st">"params"</span>:{<span class="st">"clip"</span>:<span class="st">"all"</span>,<span class="st">"time"</span>:<span class="num">3.5</span>}}</pre>
+          </div>
+          <div class="code-pane" id="p-http">
+<pre><span class="cm" data-i18n="code.c2"># 列出全部工具，或直接调用</span>
+<span class="pr">$</span> curl http://127.0.0.1:52718/tools
+<span class="pr">$</span> curl -X POST http://127.0.0.1:52718/rpc \
+    -H <span class="st">"Content-Type: application/json"</span> \
+    -d <span class="st">'{"method":"edit.removeSilence",
+         "params":{"threshold":-40}}'</span>
+<span class="cm" data-i18n="code.c3"># 还有 GET /state 与 GET /events (SSE)</span></pre>
+          </div>
+          <div class="code-pane" id="p-stdio">
+<pre><span class="cm" data-i18n="code.c4"># harness 作为子进程拉起工作站</span>
+<span class="pr">$</span> YGCut.exe --stdio
+{<span class="st">"jsonrpc"</span>:<span class="st">"2.0"</span>,<span class="st">"id"</span>:<span class="num">1</span>,<span class="st">"method"</span>:<span class="st">"rpc.hello"</span>}
+{<span class="st">"jsonrpc"</span>:<span class="st">"2.0"</span>,<span class="st">"id"</span>:<span class="num">2</span>,<span class="st">"method"</span>:<span class="st">"export.start"</span>,
+ <span class="st">"params"</span>:{<span class="st">"profile"</span>:<span class="st">"h264-720p"</span>}}</pre>
+          </div>
+          <div class="code-pane" id="p-deepseek">
+<pre><span class="cm" data-i18n="code.c5"># 模型读取 tool.list → 规划调用 → 观察 state</span>
+<span class="pr">$</span> python examples/deepseek-agent.py
+<span class="cm" data-i18n="code.c6"># 完整接入指南见 docs/AI-CONTROL.md 第 5 节</span>
+<span class="cm" data-i18n="code.c7"># 也可以把 AI 助手里的系统提示词直接复制给模型</span></pre>
+          </div>
+        </div>
+        <div class="code-foot" data-i18n-html="proto.codefoot"><i></i>回环地址监听 · 可选 <code>YGCUT_RPC_TOKEN</code> 令牌校验</div>
+      </div>
+    </div>
+  </section>
+<!-- ============ QUICK START ============ -->
+  <section class="section" id="start" style="padding-top:50px">
+    <div class="wrap">
+      <div class="center">
+        <div class="eyebrow reveal"><span class="sq"></span>QUICK START</div>
+        <h2 class="title reveal" style="--d:.05s" data-i18n-html="start.title">五分钟，<em class="nb quick-line">把 AI 接上时间线。</em></h2>
+        <p class="lede reveal" style="--d:.1s" data-i18n="start.lede">不需要云服务，不需要 API Key 也能先用内置解析器。想上真模型，再把端点交给 DeepSeek 或你的 Agent。</p>
+      </div>
+
+      <div class="start-grid">
+        <div class="steps">
+          <div class="step reveal">
+            <div class="n">01</div>
+            <div><h3 data-i18n-html="step1.title">克隆仓库 <em>CLONE</em></h3><p data-i18n="step1.desc">把项目拉到本地。源码、79 个工具、DeepSeek Agent 示例与接入文档都在里面。</p></div>
+          </div>
+          <div class="step reveal" style="--d:.06s">
+            <div class="n">02</div>
+            <div><h3 data-i18n-html="step2.title">启动工作台 <em>RUN</em></h3><p data-i18n="step2.desc">一条命令拉起 Electron 窗口。首次启动自动检测内置 FFmpeg、字体与 AI 控制端口。</p></div>
+          </div>
+          <div class="step reveal" style="--d:.12s">
+            <div class="n">03</div>
+            <div><h3 data-i18n-html="step3.title">接上你的模型 <em>CONNECT</em></h3><p data-i18n="step3.desc">打开「AI 助手」复制系统提示词；或让 harness 通过 TCP / HTTP / stdio 直接接管。</p></div>
+          </div>
+          <div class="step reveal" style="--d:.18s">
+            <div class="n">04</div>
+            <div><h3 data-i18n-html="step4.title">打包分发 <em>BUILD</em></h3><p data-i18n="step4.desc">复用 vendor 里的 Electron 与 FFmpeg，产出 Windows 便携版与安装包。</p></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="term reveal" style="--d:.08s">
+            <div class="term-head">
+              <i></i><i></i><i></i><span>powershell — ygcut</span>
+              <button class="copy" type="button" data-copy="startCode">复制</button>
+            </div>
+<pre id="startCode"><span class="pr">$</span> git clone https://github.com/gyz-111/jianji.git
+<span class="pr">$</span> cd jianji
+<span class="pr">$</span> npm start        <span class="out" data-i18n="term.run"># 启动工作台</span>
+<span class="pr">$</span> npm run build    <span class="out" data-i18n="term.build"># 打包便携版</span>
+
+<span class="out" data-i18n="term.ports"># AI 控制端口</span>
+<span class="cy">tcp://127.0.0.1:52717</span>
+<span class="cy">http://127.0.0.1:52718</span></pre>
+          </div>
+
+          <div class="side-card reveal" style="--d:.14s">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="M12 8v4m0 4h.01"/></svg><span data-i18n="side.title">运行信息</span></h3>
+            <div class="kv">
+              <div class="row"><b data-i18n="side.env">运行环境</b><span data-i18n="side.envv">Windows 10+ · Electron · Node.js（源码运行 / 打包）</span></div>
+              <div class="row"><b data-i18n="side.data">数据目录</b><span data-i18n-html="side.datav"><code>%APPDATA%\YGCut</code> · 可用 <code>YGCUT_DATA</code> 修改</span></div>
+              <div class="row"><b data-i18n="side.ports">端口</b><span data-i18n-html="side.portsv"><code>YGCUT_RPC_PORT</code> · 默认 52717 / 52718</span></div>
+              <div class="row"><b data-i18n="side.security">安全</b><span data-i18n-html="side.securityv"><code>YGCUT_RPC_TOKEN</code> 可选令牌校验 · 仅回环监听</span></div>
+              <div class="row"><b>FFmpeg</b><span data-i18n-html="side.ffmpegv"><code>YGCUT_FFMPEG_DIR</code> 指定外部版本</span></div>
+              <div class="row"><b data-i18n="side.license">许可</b><span data-i18n="side.licensev">MIT · 可自由修改、分发、商用</span></div>
+            </div>
+            <div class="side-note" data-i18n-html="side.note"><b>提示：</b>79 个工具的完整清单在 <code>docs/AI-CONTROL.md</code>，或在运行后调用 <code>tool.list</code> 获取。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FINAL CTA ============ -->
+  <section class="final">
+    <div class="wrap">
+      <div class="cta-panel reveal">
+        <div class="eyebrow"><span class="sq"></span>READY WHEN YOU ARE</div>
+        <h2 data-i18n-html="cta.title">让下一支片，<br><em>从一句话开始。</em></h2>
+        <p data-i18n="cta.lede">克隆它、运行它、把端点交给你的模型。剩下的，交给时间线。</p>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="https://github.com/gyz-111/jianji" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.18c-3.2.7-3.88-1.36-3.88-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+            <span data-i18n="cta.github">前往 GitHub</span>
+          </a>
+          <a class="btn btn-ghost" href="#start"><span data-i18n="cta.start">查看快速开始</span></a>
+        </div>
+        <div class="cta-repo">github.com/gyz-111/jianji</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></span>
+      <div><b>YGCut</b><span>AI-CONTROLLABLE VIDEO STATION</span></div>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/gyz-111/jianji" target="_blank" rel="noopener noreferrer" data-i18n="foot.github">GitHub</a>
+      <a href="https://github.com/gyz-111/jianji/blob/main/docs/AI-CONTROL.md" target="_blank" rel="noopener noreferrer" data-i18n="foot.docs">AI 控制文档</a>
+      <a href="https://github.com/gyz-111/jianji/issues" target="_blank" rel="noopener noreferrer" data-i18n="foot.issues">问题反馈</a>
+      <a href="https://github.com/gyz-111/jianji" target="_blank" rel="noopener noreferrer">MIT License</a>
+    </div>
+    <div class="foot-copy"><b>YGCut 1.0.0</b><br>Electron · FFmpeg · JSON-RPC<br>© <span id="year">2026</span> YG / gyz-111</div>
+  </div>
+</footer>
+
+
+
+</main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const GITHUB = 'https://github.com/gyz-111/jianji';
+
+  /* ---------- bilingual ---------- */
+  let lang = 'zh';
+  try { lang = localStorage.getItem('ygcut-site-lang') === 'en' ? 'en' : 'zh'; } catch (e) {}
+  let currentScenario = 0;
+  let labReady = false;
+
+  const ZH_PHRASES = ['跟着鼓点切，再做个竖屏版…', '把静音全删掉，音量归一…', '加字幕，导出一版 720p…'];
+  const EN_PHRASES = ['Cut on the beat, then go vertical…', 'Remove silence, normalize audio…', 'Add captions, export 720p…'];
+  let typedPhrases = lang === 'en' ? EN_PHRASES : ZH_PHRASES;
+
+  const ORIG = {};
+  $$('[data-i18n],[data-i18n-html]').forEach(el => {
+    const k = el.dataset.i18n || el.dataset.i18nHtml;
+    if (!(k in ORIG)) ORIG[k] = el.dataset.i18n ? el.textContent : el.innerHTML;
+  });
+
+  const I18N_EN = {
+    'nav.features':'Features', 'nav.ai':'AI Control', 'nav.integrate':'Integrate', 'nav.start':'Quick Start',
+    'hero.pill':'<span class="pulse"></span>AI-Native Video Editor <b>v1.0.0</b>',
+    'hero.line1':'Turn one sentence,', 'hero.line2':'into a finished film.',
+    'hero.sub':'<b>YGCut</b> is a desktop video editing workstation built for AI control. 79 atomic tools let DeepSeek — or any model — take over the timeline directly: rough cuts, captions, mixing and export. No mouse required.',
+    'btn.github':'View on GitHub', 'btn.watch':'See it in action',
+    'meta.win':'Windows · Electron', 'meta.ff':'Bundled FFmpeg', 'meta.tools':'79 Tools · JSON-RPC', 'meta.local':'100% on-device',
+    'marquee.label':'<b>79</b> tools · one sentence to orchestrate · <span>json-rpc 2.0</span>',
+    'stat.tools':'Atomic editing tools', 'stat.ways':'zero-SDK ways to connect', 'stat.local':'On-device, nothing uploaded', 'stat.export':'max export preset',
+    'features.title':'Not a chat box on a video editor.<br><em>AI that actually does the cutting.</em>',
+    'features.lede':'Every action is a callable, composable, reversible tool. The model sees state and writes RPC calls — you see the timeline actually move.',
+    'c1.title':'AI-native, not an add-on',
+    'c1.desc':'Cut, move, trim, retime, transition, caption, mix, export — every action is an atomic tool. Models don’t need to read the UI; they just call <code>clip.split</code> or <code>edit.autoCutBeats</code>.',
+    'c1.foot':'All 79 tools callable over JSON-RPC',
+    'c2.title':'A real timeline, real editing feel',
+    'c2.desc':'Multiple video and audio tracks, text/caption layers, split, trim, snapping, markers, ripple delete, undo/redo — nothing missing.',
+    'c2.foot':'WYSIWYG · Canvas rendering · smooth zoom',
+    'c3.title':'FFmpeg rendering core',
+    'c3.desc':'Bundled ffmpeg / ffprobe handle probing, thumbnails, waveforms, precise cuts and proxies — entirely local.',
+    'c3.foot':'Ships in the portable build · no extra install',
+    'c4.title':'Let it handle the audio too',
+    'c4.desc':'EBU R128 normalization, silence removal, denoise, fades and beat-slicing — the whole sound pass in one call.',
+    'c4.foot':'−16 LUFS · auto alignment · clearer vocals',
+    'c5.title':'Captions and titles, one step',
+    'c5.desc':'Import SRT / VTT, generate caption clips, add intro/outro titles. Style, position and timing are all tool-editable.',
+    'c6.title':'Silky scrubbing, even with 4K',
+    'c6.desc':'Auto-generate 480p / 540p / 720p proxies. Edit on proxies, export from the originals — no more stutter.',
+    'c7.title':'Export is just one call',
+    'c7.desc':'H.264 / H.265 / VP9, 1080p / 4K, MP3 / WAV, GIF previews. Progress, file size and completion events are all pollable.',
+    'c8.title':'Turn the whole workflow into code',
+    'c8.desc':'Batch jobs, vertical-shorts presets, intro/outro templates, project JSON import/export. Once editing becomes tools, scripts and agents can compose anything.',
+    'c8.comment':'// One sentence runs the entire pipeline',
+    'lab.title':'You speak human.<br><em>It writes RPC.</em>',
+    'lab.lede':'A built-in natural-language parser handles common requests instantly. Connect a DeepSeek harness and the model plans tool calls, reads timeline state and retries on failure. Every change writes straight back to the GUI and stays undoable.',
+    'lab.li1':'Observes with <code>state.get</code> before editing — never cuts blind',
+    'lab.li2':'Retries with new parameters on failure instead of giving up',
+    'lab.li3':'Every change lands in the undo stack, just like manual editing',
+    'lab.li4':'An SSE event stream keeps external UIs in sync in real time',
+    'lab.p0':'Remove all silence from this voiceover', 'lab.p1':'Make a 1080×1920 vertical short',
+    'lab.p2':'Cut on the beat every 2 seconds', 'lab.p3':'Normalize audio to −16 LUFS', 'lab.p4':'Export 720p to desktop',
+    'lab.note':'Click a command and watch the timeline rewrite itself', 'lab.cmd0':'Remove all silence from this voiceover',
+    'proto.title':'Three ways in,<em>no SDK needed.</em>',
+    'proto.lede':'If you can send JSON, you can cut video. TCP, HTTP and stdio share the same 79 tools — no language, framework or model lock-in.',
+    'proto1.title':'Persistent agent', 'proto1.desc':'Newline-delimited JSON-RPC 2.0, ideal for always-on agents, Python scripts and local model loops.',
+    'proto2.title':'Browser / automation', 'proto2.desc':'<code>GET /tools</code>, <code>POST /rpc</code>, <code>GET /state</code> plus SSE events. curl is all you need.',
+    'proto3.title':'Harness subprocess', 'proto3.desc':'Launch <code>YGCut.exe --stdio</code> straight from a harness — process-isolated, ideal for DeepSeek toolchains.',
+    'code.c1':'# newline-delimited JSON-RPC 2.0', 'code.c2':'# list all tools, or call one directly',
+    'code.c3':'# also GET /state and GET /events (SSE)', 'code.c4':'# launch the workstation as a harness subprocess',
+    'code.c5':'# model reads tool.list → plans calls → observes state', 'code.c6':'# full guide: docs/AI-CONTROL.md, section 5',
+    'code.c7':'# or copy the system prompt from the AI panel',
+    'proto.codefoot':'<i></i>Loopback only · optional <code>YGCUT_RPC_TOKEN</code> auth',
+    'start.title':'Five minutes to <em class="nb quick-line">put AI on the timeline.</em>',
+    'start.lede':'No cloud service and no API key needed to start — the built-in parser works offline. Bring your model later and hand it the endpoint.',
+    'step1.title':'Clone the repo <em>CLONE</em>', 'step1.desc':'Pull the source locally. The 79 tools, DeepSeek agent example and integration docs come with it.',
+    'step2.title':'Launch the workstation <em>RUN</em>', 'step2.desc':'One command starts the Electron window. It auto-detects bundled FFmpeg, fonts and the AI control ports.',
+    'step3.title':'Connect your model <em>CONNECT</em>', 'step3.desc':'Open the AI panel and copy the system prompt, or let a harness take over via TCP / HTTP / stdio.',
+    'step4.title':'Build & ship <em>BUILD</em>', 'step4.desc':'Reuse the bundled Electron and FFmpeg in vendor to produce a portable build and installer.',
+    'term.run':'# launch workstation', 'term.build':'# build portable app', 'term.ports':'# AI control endpoints',
+    'side.title':'Runtime info', 'side.env':'Runtime', 'side.data':'Data dir', 'side.ports':'Ports', 'side.security':'Security', 'side.license':'License',
+    'side.envv':'Windows 10+ · Electron · Node.js (source / build)',
+    'side.datav':'<code>%APPDATA%\\YGCut</code> · override with <code>YGCUT_DATA</code>',
+    'side.portsv':'<code>YGCUT_RPC_PORT</code> · defaults 52717 / 52718',
+    'side.securityv':'<code>YGCUT_RPC_TOKEN</code> optional token · loopback only',
+    'side.ffmpegv':'<code>YGCUT_FFMPEG_DIR</code> to use an external build',
+    'side.licensev':'MIT · modify, distribute and ship commercially',
+    'side.note':'<b>Tip:</b> the full 79-tool list lives in <code>docs/AI-CONTROL.md</code>, or call <code>tool.list</code> after launch.',
+    'cta.title':'Your next film,<br><em>starting from one sentence.</em>',
+    'cta.lede':'Clone it, run it, hand the endpoint to your model. The timeline takes it from there.',
+    'cta.github':'View on GitHub', 'cta.start':'Quick start',
+    'foot.github':'GitHub', 'foot.docs':'AI control docs', 'foot.issues':'Issues',
+    'mock.tab1':'Media', 'mock.tab2':'FX', 'mock.tab3':'Transitions', 'mock.import':'+ Import media',
+    'mock.ready':'AI control ready', 'mock.sys':'Timeline ready · all tools online',
+    'mock.me':'Slow clip 2 to 0.5× and add fades', 'mock.ai':'✓ <code>clip.update</code> speed=0.5 · applied',
+    'mock.q1':'Remove silence', 'mock.q2':'Vertical', 'mock.q3':'Captions',
+    'mock.vtrack':'Video', 'mock.atrack':'Audio', 'mock.snap':'Snap on', 'mock.stats':'18 clips · 3 tracks · 02:18'
+  };
+
+  function applyLang(l, silent){
+    lang = l;
+    try { localStorage.setItem('ygcut-site-lang', l); } catch (e) {}
+    document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+    document.title = l === 'zh' ? 'YGCut — 把一句话，剪成一部片' : 'YGCut — Turn one sentence into a film';
+    $$('[data-i18n]').forEach(el => {
+      const v = l === 'zh' ? ORIG[el.dataset.i18n] : I18N_EN[el.dataset.i18n];
+      if (v != null) el.textContent = v;
+    });
+    $$('[data-i18n-html]').forEach(el => {
+      const v = l === 'zh' ? ORIG[el.dataset.i18nHtml] : I18N_EN[el.dataset.i18nHtml];
+      if (v != null) el.innerHTML = v;
+    });
+    $$('.lang-btn').forEach(b => {
+      const on = b.dataset.lang === l;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    typedPhrases = l === 'en' ? EN_PHRASES : ZH_PHRASES;
+    if (!silent && labReady) runScenario(currentScenario);
+  }
+  $$('.lang-btn').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.lang !== lang) applyLang(b.dataset.lang);
+  }));
+
+  /* ---------- year / progress / nav ---------- */
+  const yearEl = $('#year');
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+  const nav = $('#nav');
+  const bar = $('#progressBar');
+  let ticking = false;
+  function onScroll(){
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      nav.classList.toggle('scrolled', window.scrollY > 24);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, window.scrollY / max) : 0) + ')';
+      ticking = false;
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  const menuBtn = $('#menuBtn');
+  if (menuBtn){
+    menuBtn.addEventListener('click', () => {
+      const open = nav.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    $$('.nav-links a').forEach(a => a.addEventListener('click', () => {
+      nav.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){ nav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+
+  /* ---------- reveal ---------- */
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (en.isIntersecting){ en.target.classList.add('in'); revealObserver.unobserve(en.target); }
+    });
+  }, {threshold:.1, rootMargin:'0px 0px -40px 0px'});
+  $$('.reveal').forEach(el => revealObserver.observe(el));
+
+  /* ---------- counters ---------- */
+  function animateCount(el){
+    const target = Number(el.dataset.count || 0);
+    if (reduced){ el.textContent = String(target); return; }
+    const start = performance.now();
+    const dur = 1400;
+    function tick(now){
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  const statsEl = $('.stats');
+  if (statsEl){
+    const statsObserver = new IntersectionObserver((entries) => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        $$('[data-count]', statsEl).forEach(animateCount);
+        statsObserver.disconnect();
+      });
+    }, {threshold:.35});
+    statsObserver.observe(statsEl);
+  }
+
+  /* ---------- spotlight cards ---------- */
+  $$('.spot').forEach(card => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  /* ---------- cursor glow ---------- */
+  if (fine && !reduced){
+    document.body.classList.add('has-pointer');
+    const glow = $('#cursorGlow');
+    let tx = window.innerWidth / 2, ty = window.innerHeight / 2;
+    let cx = tx, cy = ty, last = 0;
+    window.addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; }, {passive:true});
+    (function loop(now){
+      if (now - last > 14){
+        cx += (tx - cx) * .14; cy += (ty - cy) * .14;
+        glow.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)';
+        last = now;
+      }
+      requestAnimationFrame(loop);
+    })(0);
+  }
+
+  /* ---------- background particles ---------- */
+  const canvas = $('#bg-canvas');
+  if (canvas && canvas.getContext){
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1, pts = [];
+    const mouse = {x:-9999, y:-9999};
+    function resize(){
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const count = Math.min(74, Math.max(30, Math.floor(W * H / 26000)));
+      pts = Array.from({length:count}, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - .5) * .16,
+        vy: (Math.random() - .5) * .16,
+        r: Math.random() * 1.3 + .5,
+        a: Math.random() * .38 + .16
+      }));
+    }
+    function frame(){
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < pts.length; i++){
+        const p = pts[i];
+        if (!reduced){
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < -20) p.x = W + 20; if (p.x > W + 20) p.x = -20;
+          if (p.y < -20) p.y = H + 20; if (p.y > H + 20) p.y = -20;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(167,139,250,' + p.a + ')';
+        ctx.fill();
+      }
+      for (let i = 0; i < pts.length; i++){
+        for (let j = i + 1; j < pts.length; j++){
+          const a = pts[i], b = pts[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 14400){
+            const op = (1 - d2 / 14400) * .13;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = 'rgba(124,108,255,' + op + ')'; ctx.lineWidth = .6; ctx.stroke();
+          }
+        }
+        const dx = pts[i].x - mouse.x, dy = pts[i].y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 19600){
+          const op = (1 - d2 / 19600) * .3;
+          ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = 'rgba(76,201,240,' + op + ')'; ctx.lineWidth = .7; ctx.stroke();
+        }
+      }
+      if (!reduced) requestAnimationFrame(frame);
+    }
+    window.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, {passive:true});
+    window.addEventListener('pointerleave', () => { mouse.x = -9999; mouse.y = -9999; });
+    let rz;
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resize(); if (reduced) frame(); }, 160); });
+    resize(); frame();
+  }
+
+  /* ---------- marquee ---------- */
+  const tools = ['state.get','project.info','tool.list','tool.manifest','timeline.summary','media.import','media.list','media.probe','media.thumbnails','media.waveform','audio.loudness','track.add','track.remove','track.update','track.move','track.list','clip.add','clip.update','clip.remove','clip.split','clip.move','clip.trim','clip.find','clip.at','effect.apply','effect.list','effect.clear','transition.add','transition.remove','audio.volume','audio.mute','audio.fade','audio.normalize','text.add','text.subtitles','text.fromSrt','edit.cutRange','edit.removeSilence','edit.autoCutBeats','edit.shuffleClips','edit.speedRamp','edit.durationFit','edit.stabilize','edit.noiseReduce','marker.add','marker.remove','marker.list','transport.seek','transport.play','view.set','selection.set','history.undo','history.redo','history.list','settings.set','settings.presets','project.new','project.save','project.load','project.exportJson','export.start','export.status','export.wait','export.list','export.cancel','export.frame','export.previewNow','export.gif','batch.run','preset.verticalShorts','preset.intro','preset.outro','util.timecode','proxy.status','proxy.build','proxy.clear','media.playable','util.llm','util.fs'];
+  function fillMarquee(el, list){
+    if (!el) return;
+    const doubled = list.concat(list);
+    el.innerHTML = doubled.map(n => '<span class="mq-item"><i></i>' + n + '</span>').join('');
+  }
+  const half = Math.ceil(tools.length / 2);
+  fillMarquee($('#mq1'), tools.slice(0, half));
+  fillMarquee($('#mq2'), tools.slice(half));
+
+  /* ---------- editor typewriter ---------- */
+  const typed = $('#typedCmd');
+  if (typed){
+    if (reduced){ typed.textContent = typedPhrases[0]; }
+    else {
+      let pi = 0, ci = 0, deleting = false;
+      (function typeLoop(){
+        const text = typedPhrases[pi];
+        if (!deleting){
+          ci++;
+          typed.textContent = text.slice(0, ci);
+          if (ci >= text.length){ deleting = true; setTimeout(typeLoop, 2600); return; }
+          setTimeout(typeLoop, 46 + Math.random() * 45);
+        } else {
+          ci--;
+          typed.textContent = text.slice(0, ci);
+          if (ci <= 0){ deleting = false; pi = (pi + 1) % typedPhrases.length; setTimeout(typeLoop, 420); return; }
+          setTimeout(typeLoop, 22);
+        }
+      })();
+    }
+  }
+
+  /* ---------- toast ---------- */
+  const toastEl = $('#toast');
+  let toastTimer;
+  function toast(msg){
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2000);
+  }
+
+  /* ---------- copy ---------- */
+  async function copyText(text){
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (err) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+      ta.remove();
+    }
+    toast('已复制到剪贴板');
+  }
+  $$('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.copy);
+      if (target) copyText(target.innerText);
+    });
+  });
+
+  /* ---------- code tabs ---------- */
+  $$('.code-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.code-tab').forEach(t => t.classList.remove('active'));
+      $$('.code-pane').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      const pane = document.getElementById(tab.dataset.pane);
+      if (pane) pane.classList.add('active');
+    });
+  });
+  const copyCodeBtn = $('#copyCode');
+  if (copyCodeBtn){
+    copyCodeBtn.addEventListener('click', () => {
+      const pane = $('.code-pane.active');
+      if (pane) copyText(pane.innerText);
+    });
+  }
+  /* ---------- AI lab demo ---------- */
+  const scenarios = [
+    {
+      cmd:'把这段口播的静音全删掉',
+      lines:[
+        {cls:'', sig:'→', html:'<b>edit.removeSilence</b> <span class="args">{ threshold: -40 }</span>'},
+        {cls:'ok', sig:'✓', html:'移除 14 段静音 · 节省 42.6s'},
+        {cls:'dim', sig:'↳', html:'时间线已重排 · undo point #128'}
+      ],
+      pattern:[10,5,23,8,17,6,14,7], bars:46, clips:18, time:'00:42', meta:'14 cuts · −42.6s'
+    },
+    {
+      cmd:'做成 1080×1920 竖屏短视频',
+      lines:[
+        {cls:'', sig:'→', html:'<b>preset.verticalShorts</b> <span class="args">{ width: 1080, height: 1920 }</span>'},
+        {cls:'ok', sig:'✓', html:'序列已切换为 9:16 · 主体居中'},
+        {cls:'dim', sig:'↳', html:'安全区与字幕位置已重排'}
+      ],
+      pattern:[28,12,23,9,21,7], bars:44, clips:23, time:'00:38', meta:'9:16 · 1080×1920'
+    },
+    {
+      cmd:'跟着鼓点，每 2 秒切一刀',
+      lines:[
+        {cls:'', sig:'→', html:'<b>edit.autoCutBeats</b> <span class="args">{ interval: 2.0 }</span>'},
+        {cls:'ok', sig:'✓', html:'生成 48 个卡点片段'},
+        {cls:'dim', sig:'↳', html:'128 BPM · 节拍网格已对齐'}
+      ],
+      pattern:[6,9,5,12,7,8,5,10,6,9,4,8,7,6], bars:56, clips:48, time:'01:36', meta:'128 BPM · 48 cuts'
+    },
+    {
+      cmd:'音量统一到 −16 LUFS',
+      lines:[
+        {cls:'', sig:'→', html:'<b>audio.normalize</b> <span class="args">{ target: -16 }</span>'},
+        {cls:'ok', sig:'✓', html:'响度 −15.8 LUFS · LRA 6.2'},
+        {cls:'dim', sig:'↳', html:'峰值 −1.0 dBTP · 已限制'}
+      ],
+      pattern:[10,5,23,8,17,6,14,7], bars:52, clips:18, time:'00:42', meta:'−15.8 LUFS · peak −1.0'
+    },
+    {
+      cmd:'导出 720p 到桌面',
+      lines:[
+        {cls:'', sig:'→', html:'<b>export.start</b> <span class="args">{ profile: "h264-720p" }</span>'},
+        {cls:'ok', sig:'✓', html:'渲染完成 · 84.2 MB'},
+        {cls:'dim', sig:'↳', html:'用时 38s · summer_720p.mp4'}
+      ],
+      pattern:[10,5,23,8,17,6,14,7], bars:46, clips:18, time:'00:42', meta:'720p · H.264 · done'
+    }
+  ];
+  const EN_SCEN_CMDS = [
+    'Remove all silence from this voiceover',
+    'Make a 1080×1920 vertical short',
+    'Cut on the beat every 2 seconds',
+    'Normalize audio to −16 LUFS',
+    'Export 720p to desktop'
+  ];
+  const EN_SCEN_LINES = [
+    [
+      {cls:'', sig:'→', html:'<b>edit.removeSilence</b> <span class="args">{ threshold: -40 }</span>'},
+      {cls:'ok', sig:'✓', html:'Removed 14 silent segments · saved 42.6s'},
+      {cls:'dim', sig:'↳', html:'Timeline re-ordered · undo point #128'}
+    ],
+    [
+      {cls:'', sig:'→', html:'<b>preset.verticalShorts</b> <span class="args">{ width: 1080, height: 1920 }</span>'},
+      {cls:'ok', sig:'✓', html:'Sequence switched to 9:16 · subject centered'},
+      {cls:'dim', sig:'↳', html:'Safe areas and captions re-laid out'}
+    ],
+    [
+      {cls:'', sig:'→', html:'<b>edit.autoCutBeats</b> <span class="args">{ interval: 2.0 }</span>'},
+      {cls:'ok', sig:'✓', html:'Generated 48 beat-synced clips'},
+      {cls:'dim', sig:'↳', html:'128 BPM · beat grid aligned'}
+    ],
+    [
+      {cls:'', sig:'→', html:'<b>audio.normalize</b> <span class="args">{ target: -16 }</span>'},
+      {cls:'ok', sig:'✓', html:'Loudness −15.8 LUFS · LRA 6.2'},
+      {cls:'dim', sig:'↳', html:'True peak −1.0 dBTP · limited'}
+    ],
+    [
+      {cls:'', sig:'→', html:'<b>export.start</b> <span class="args">{ profile: "h264-720p" }</span>'},
+      {cls:'ok', sig:'✓', html:'Render complete · 84.2 MB'},
+      {cls:'dim', sig:'↳', html:'38s · summer_720p.mp4'}
+    ]
+  ];
+  const EN_SCEN_META = ['14 cuts · −42.6s', '9:16 · 1080×1920', '128 BPM · 48 cuts', '−15.8 LUFS · peak −1.0', '720p · H.264 · done'];
+  const scenariosEn = scenarios.map((s, i) => Object.assign({}, s, {
+    cmd: EN_SCEN_CMDS[i], lines: EN_SCEN_LINES[i], meta: EN_SCEN_META[i]
+  }));
+  function scenData(i){ return (lang === 'en' ? scenariosEn : scenarios)[i]; }
+
+  const labCmd = $('#labCmd');
+  const labLog = $('#labLog');
+  const labLane = $('#labLane');
+  const labAudio = $('#labAudio');
+  const labPrompts = $('#labPrompts');
+  const labPanel = $('.lab-panel');
+  const labStat = $('#labStat');
+  const labTime = $('#labTime');
+  const labMeta = $('#labMeta');
+  let labRunId = 0;
+  let labTimers = [];
+
+  function clearLabTimers(){
+    labTimers.forEach(clearTimeout);
+    labTimers = [];
+  }
+  function schedule(fn, ms, id){
+    const t = setTimeout(() => { if (id === labRunId) fn(); }, ms);
+    labTimers.push(t);
+    return t;
+  }
+  function linesHtml(scen){
+    return scen.lines.map(l => '<div class="ll ' + l.cls + '"><span class="sig">' + l.sig + '</span><span>' + l.html + '</span></div>').join('');
+  }
+  function buildTimeline(scen){
+    if (labLane){
+      labLane.innerHTML = '';
+      scen.pattern.forEach((w, i) => {
+        const d = document.createElement('div');
+        d.className = 'lc' + (i % 4 === 1 ? ' alt' : '') + (i % 6 === 3 ? ' pink' : '');
+        d.style.width = w + '%';
+        d.style.setProperty('--cd', (i * .035) + 's');
+        labLane.appendChild(d);
+      });
+    }
+    if (labAudio){
+      labAudio.innerHTML = '';
+      for (let i = 0; i < scen.bars; i++){
+        const d = document.createElement('div');
+        d.className = 'lc';
+        d.style.setProperty('--h', Math.round(22 + Math.random() * 74) + '%');
+        d.style.setProperty('--cd', (i * .012) + 's');
+        labAudio.appendChild(d);
+      }
+    }
+    if (labStat) labStat.textContent = String(scen.clips);
+    if (labTime) labTime.textContent = scen.time;
+    if (labMeta) labMeta.textContent = scen.meta;
+  }
+  function showLines(scen, id, baseDelay){
+    if (!labLog) return;
+    labLog.innerHTML = linesHtml(scen);
+    $$('.ll', labLog).forEach((el, i) => {
+      schedule(() => el.classList.add('show'), baseDelay + i * 170, id);
+    });
+  }
+  function runScenario(i){
+    currentScenario = i;
+    const scen = scenData(i);
+    if (!scen) return;
+    const id = ++labRunId;
+    clearLabTimers();
+    if (labPrompts){
+      $$('.prompt', labPrompts).forEach((b, bi) => {
+        b.classList.toggle('active', bi === i);
+        b.setAttribute('aria-pressed', String(bi === i));
+      });
+    }
+    if (labCmd) labCmd.textContent = '';
+    if (labLog) labLog.innerHTML = '<div class="ll dim show"><span class="sig">·</span><span>' + (lang === 'en' ? 'Executing over RPC…' : '正在通过 RPC 执行…') + '</span></div>';
+    buildTimeline(scen);
+
+    function finish(){
+      showLines(scen, id, 160);
+    }
+    if (reduced || !labCmd){
+      if (labCmd) labCmd.textContent = scen.cmd;
+      finish();
+      return;
+    }
+    let n = 0;
+    (function typeChar(){
+      if (id !== labRunId) return;
+      n++;
+      labCmd.textContent = scen.cmd.slice(0, n);
+      if (n < scen.cmd.length){
+        schedule(typeChar, 24 + Math.random() * 28, id);
+      } else {
+        schedule(finish, 420, id);
+      }
+    })();
+  }
+
+  if (labPrompts){
+    $$('.prompt', labPrompts).forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+      btn.addEventListener('click', () => runScenario(Number(btn.dataset.i)));
+    });
+  }
+
+  /* paint the first frame immediately, animate when scrolled into view */
+  buildTimeline(scenData(0));
+  if (labLog){
+    labLog.innerHTML = linesHtml(scenData(0));
+    $$('.ll', labLog).forEach(el => el.classList.add('show'));
+  }
+  labReady = true;
+  if (reduced){
+    if (labCmd) labCmd.textContent = scenData(0).cmd;
+  } else if (labPanel){
+    const labObserver = new IntersectionObserver((entries) => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        setTimeout(() => runScenario(0), 480);
+        labObserver.disconnect();
+      });
+    }, {threshold:.35});
+    labObserver.observe(labPanel);
+  }
+
+  applyLang(lang, true);
+
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob: file:; img-src 'self' data: blob: file:; media-src 'self' file: blob:; connect-src 'self' data: blob: file:;" />
+<title>YGCut — AI 剪辑工作站</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══════════ title bar ═══════════ -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <div class="logo"><span class="logo-mark">▶</span><span class="logo-txt">YGCut</span></div>
+      <div class="divider-v"></div>
+      <input id="projName" class="proj-name" value="Untitled Project" spellcheck="false" />
+      <span id="dirtyDot" class="dirty-dot" title="未保存"></span>
+    </div>
+    <nav class="tb-center" id="tbActions">
+      <button class="tbtn" data-act="undo" title="撤销 Ctrl+Z"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10H9"/></svg></button>
+      <button class="tbtn" data-act="redo" title="重做 Ctrl+Y"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h6"/></svg></button>
+      <div class="divider-v"></div>
+      <button class="tbtn" data-act="split" title="在播放头分割 Ctrl+K"><svg viewBox="0 0 24 24"><path d="M3 12h18M8 6l-3 6 3 6M16 6l3 6-3 6"/></svg><span class="tb-label">分割</span></button>
+      <button class="tbtn" data-act="del" title="删除选中 Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7"/></svg><span class="tb-label">删除</span></button>
+      <div class="divider-v"></div>
+      <button class="tbtn accent" data-act="import"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="tb-label">导入素材</span></button>
+      <button class="tbtn" data-act="export"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span class="tb-label">导出</span></button>
+    </nav>
+    <div class="tb-right">
+      <div class="ai-status" id="aiStatus" title="AI 控制服务状态">
+        <span class="pulse"></span><span class="ai-port">RPC :52717</span>
+      </div>
+      <div class="win-ctl">
+        <button class="wbtn" data-win="min"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button class="wbtn" data-win="max"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+        <button class="wbtn close" data-win="close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════ body ═══════════ -->
+  <main class="body">
+
+    <!-- left: media pool -->
+    <aside class="panel panel-left" id="panelLeft">
+      <div class="panel-head">
+        <div class="tabs" id="leftTabs">
+          <button class="tab active" data-tab="media">素材库</button>
+          <button class="tab" data-tab="fx">特效</button>
+          <button class="tab" data-tab="trans">转场</button>
+        </div>
+        <button class="icon-btn" data-act="import" title="导入">+</button>
+      </div>
+      <div class="panel-body">
+        <div class="tabpane active" id="pane-media">
+          <div class="search-row">
+            <input id="mediaSearch" placeholder="搜索素材…" spellcheck="false" />
+            <select id="mediaFilter" class="mini-select">
+              <option value="">全部</option><option value="video">视频</option><option value="audio">音频</option><option value="image">图片</option>
+            </select>
+          </div>
+          <div class="asset-grid" id="assetGrid"></div>
+          <div class="empty-hint" id="mediaEmpty">
+            <svg viewBox="0 0 24 24"><path d="M4 16l4.5-5.5 3.5 4 3-3.5L20 16M4 6h16v12H4z"/></svg>
+            <p>还没有素材</p><span>点击 <b>导入素材</b>，或让 AI 调用 <code>media.import</code></span>
+          </div>
+        </div>
+        <div class="tabpane" id="pane-fx"><div class="fx-list" id="fxList"></div></div>
+        <div class="tabpane" id="pane-trans"><div class="tr-list" id="transList"></div></div>
+      </div>
+    </aside>
+
+    <!-- center: preview -->
+    <section class="center">
+      <div class="preview-wrap">
+        <div class="preview-stage" id="stage">
+          <div class="stage-bg" id="stageBg"></div>
+          <div class="layer-stack" id="layers"></div>
+          <div class="stage-guide" id="guides"></div>
+          <div class="stage-empty" id="stageEmpty">
+            <div class="se-ring"></div>
+            <p>时间线为空</p>
+            <span>导入素材后开始剪辑 · 或直接用自然语言让 AI 帮你剪</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="tp-left">
+          <span class="tc" id="tcNow">00:00:00:00</span>
+          <span class="tc-dim">/ <span id="tcTotal">00:00:00:00</span></span>
+        </div>
+        <div class="tp-mid">
+          <button class="pbtn" data-tp="start" title="回到起点"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+          <button class="pbtn" data-tp="prev" title="上一标记"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="pbtn play" id="btnPlay" data-tp="play" title="播放/暂停 空格"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5l11 7-11 7z"/></svg></button>
+          <button class="pbtn" data-tp="next" title="下一标记"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="pbtn" data-tp="end" title="跳到结尾"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+          <div class="divider-v"></div>
+          <button class="pbtn" data-tp="split" title="分割 Ctrl+K"><svg viewBox="0 0 24 24"><path d="M3 12h18M8 6l-3 6 3 6M16 6l3 6-3 6"/></svg></button>
+          <button class="pbtn" data-tp="marker" title="添加标记 M"><svg viewBox="0 0 24 24"><path d="M6 3v18M6 4h11l-2.5 4L17 12H6"/></svg></button>
+        </div>
+        <div class="tp-right">
+          <div class="vol"><svg viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg><input type="range" id="masterVol" min="0" max="2" step="0.01" value="1" /></div>
+          <select id="previewQuality" class="mini-select"><option value="0.33">预览 33%</option><option value="0.5" selected>预览 50%</option><option value="1">全分辨率</option></select>
+        </div>
+      </div>
+    </section>
+
+    <!-- right: inspector + AI -->
+    <aside class="panel panel-right" id="panelRight">
+      <div class="panel-head">
+        <div class="tabs" id="rightTabs">
+          <button class="tab active" data-tab="inspect">属性</button>
+          <button class="tab" data-tab="ai">AI 助手</button>
+          <button class="tab" data-tab="log">日志</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <!-- inspector -->
+        <div class="tabpane active" id="pane-inspect">
+          <div class="insp" id="inspector"></div>
+        </div>
+        <!-- AI -->
+        <div class="tabpane" id="pane-ai">
+          <div class="ai-hero">
+            <div class="ai-badge"><span class="pulse"></span>AI 控制已就绪</div>
+            <div class="ai-ep" id="aiEndpoints">tcp 127.0.0.1:52717 · http :52718</div>
+            <p class="ai-tip">任何能发 TCP/HTTP 的模型（DeepSeek harness、Python、Node）都可以直接驱动这条时间线。共 <b id="toolCount">0</b> 个工具。</p>
+          </div>
+          <div class="chat" id="chat"></div>
+          <div class="chat-input">
+            <textarea id="chatBox" rows="2" placeholder="例：把第2段放慢到0.5倍，加淡入淡出，导出720p"></textarea>
+            <div class="chat-btns">
+              <button class="btn ghost" id="btnCopyPrompt">复制系统提示词</button>
+              <button class="btn primary" id="btnRunCmd">执行工具指令</button>
+            </div>
+          </div>
+          <div class="quick" id="quickCmds"></div>
+        </div>
+        <!-- log -->
+        <div class="tabpane" id="pane-log">
+          <div class="log-list" id="logList"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ═══════════ timeline ═══════════ -->
+  <section class="timeline" id="timelineSection">
+    <div class="tl-toolbar">
+      <div class="tl-tb-left">
+        <button class="tbtn sm" data-act="addVideoTrack"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="tb-label">视频轨</span></button>
+        <button class="tbtn sm" data-act="addAudioTrack"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="tb-label">音频轨</span></button>
+        <button class="tbtn sm" data-act="snip"><svg viewBox="0 0 24 24"><path d="M6 3l12 18M18 3 6 21"/></svg><span class="tb-label">吸附 <b id="snapState">开</b></span></button>
+        <div class="divider-v"></div>
+        <span class="tl-stat"><b id="statClips">0</b> 片段 · <b id="statTracks">0</b> 轨 · <span id="statDur">0.0s</span></span>
+      </div>
+      <div class="tl-tb-right">
+        <button class="tbtn sm" id="btnFit" title="适应窗口">适应</button>
+        <div class="zoomer">
+          <button class="zbtn" data-zoom="out">−</button>
+          <input type="range" id="zoomRange" min="10" max="400" step="1" value="70" />
+          <button class="zbtn" data-zoom="in">+</button>
+        </div>
+        <div class="resizer" id="tlResize" title="拖动调整时间轴高度"></div>
+      </div>
+    </div>
+    <div class="tl-main">
+      <div class="tl-heads" id="trackHeads"></div>
+      <div class="tl-scroll" id="tlScroll">
+        <canvas id="ruler" height="34"></canvas>
+        <canvas id="tlCanvas"></canvas>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span id="stStatus">就绪</span>
+      <span class="sb-sep"></span>
+      <span id="stFfmpeg">ffmpeg: 检测中…</span>
+      <span class="sb-sep"></span>
+      <span id="stSel">未选中</span>
+      <span class="grow"></span>
+      <span id="stExport"></span>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════ export modal ═══════════ -->
+<div class="modal-mask" id="exportModal">
+  <div class="modal">
+    <div class="modal-head"><h3>导出视频</h3><button class="icon-btn" data-close="exportModal">✕</button></div>
+    <div class="modal-body">
+      <label class="fld"><span>预设</span>
+        <select id="exProfile">
+          <option value="h264-source">H.264 · 保持序列分辨率（推荐）</option>
+          <option value="h264-1080p">H.264 · 1080p</option>
+          <option value="h264-720p">H.264 · 720p</option>
+          <option value="h265-4k">H.265 · 4K</option>
+          <option value="webm-vp9">WebM · VP9</option>
+          <option value="gif-preview">GIF 预览</option>
+          <option value="mp3">仅音频 MP3</option>
+          <option value="wav">仅音频 WAV</option>
+        </select>
+      </label>
+      <label class="fld"><span>输出路径</span>
+        <div class="row-inline"><input id="exOutput" placeholder="留空则弹窗选择" /><button class="btn ghost sm" id="exSuggest">建议路径</button></div>
+      </label>
+      <div class="fld-grid">
+        <label class="fld"><span>宽</span><input id="exW" type="number" min="16" /></label>
+        <label class="fld"><span>高</span><input id="exH" type="number" min="16" /></label>
+        <label class="fld"><span>帧率</span><input id="exFps" type="number" min="1" max="240" step="0.001" /></label>
+      </div>
+      <div class="prog-wrap" id="exProgWrap" style="display:none">
+        <div class="prog-bar"><div class="prog-fill" id="exFill"></div></div>
+        <div class="prog-meta"><span id="exPct">0%</span><span id="exEta"></span><button class="btn danger sm" id="exCancel">取消</button></div>
+      </div>
+      <pre class="ex-log" id="exLog"></pre>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" data-close="exportModal">关闭</button>
+      <button class="btn primary" id="exStart">开始渲染</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script src="ui.js"></script>
+<script src="media.js"></script>
+<script src="preview.js"></script>
+<script src="timeline.js"></script>
+<script src="inspector.js"></script>
+<script src="aipanel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
